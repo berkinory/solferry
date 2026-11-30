@@ -8494,7 +8494,7 @@ dependencies = [
 
 [[package]]
 name = "solferry-cli"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "clap",
  "futures",
@@ -8510,7 +8510,7 @@ dependencies = [
 
 [[package]]
 name = "solferry-core"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "blake3",
  "bytes",
@@ -8550,7 +8550,7 @@ dependencies = [
 
 [[package]]
 name = "solferry-desktop"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "auto-launch",
  "block2 0.6.2",
@@ -8581,7 +8581,7 @@ dependencies = [
 
 [[package]]
 name = "solferry-ffi"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "iroh",
  "qrcode",
@@ -8595,7 +8595,7 @@ dependencies = [
 
 [[package]]
 name = "solferry-proto"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "prost",
  "thiserror 2.0.21",

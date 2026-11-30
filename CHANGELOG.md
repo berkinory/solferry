@@ -2,12 +2,16 @@
 
 Written by hand for people using Solferry. Each release's section becomes its GitHub release notes.
 
-## Unreleased
+## 0.0.6 - 2026-11-30
 
 ### Changed
 
 - Sending text to a device now confirms it with a message once it arrives. Before, you only heard back if it failed.
 - On macOS, closing the window takes Solferry out of the Dock while it keeps running in the menu bar. With the menu bar icon turned off it stays in the Dock.
+
+### Fixed
+
+- Updated the libraries behind connections and encryption to versions with security fixes.
 
 ## 0.0.5 - 2026-11-20
 
