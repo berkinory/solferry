@@ -103,7 +103,7 @@ fn handle_update(update: Update, cx: &mut App) {
     }
     notify(&update, cx);
     if let Update::OfferGone(key) = update {
-        cx.dismiss_system_notification(&offer_tag(key));
+        cx.dismiss_system_notification(&offer_tag(key)).detach();
     }
     if let Update::Transfer(Event::TextReceived { text, auto_copy: true, .. }) = &update {
         cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
@@ -217,7 +217,7 @@ pub fn settle_offer(key: u64, answer: Command, cx: &mut App) {
         state.offers.retain(|offer| offer.key != key);
         cx.notify();
     });
-    cx.dismiss_system_notification(&offer_tag(key));
+    cx.dismiss_system_notification(&offer_tag(key)).detach();
     cx.global::<Shell>().service.send(answer);
 }
 
