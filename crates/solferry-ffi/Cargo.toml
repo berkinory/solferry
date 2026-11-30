@@ -23,7 +23,7 @@ iroh.workspace = true
 qrcode.workspace = true
 tokio.workspace = true
 tracing.workspace = true
-uniffi = { version = "0.32", features = ["tokio"] }
+uniffi = { version = "0.33", features = ["tokio"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 tracing-android = "0.2"
