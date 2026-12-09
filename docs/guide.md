@@ -56,6 +56,8 @@ Received files go to your download folder, or the folder you chose in Settings. 
 
 On a paired device's row, the clipboard button sends the text you copied. If that device always accepts from you, the text lands straight on its clipboard. Otherwise it waits there with a **Copy** button.
 
+**Copied images.** When the clipboard holds an image and no text, such as a screenshot, the same button sends the image as a file instead. It arrives like any other file, asking first unless that device always accepts from you, and leaves the other clipboard alone. Desktop and Android can send copied images.
+
 Links in received text are underlined and open when you tap them. Only `http`, `https` and `mailto` links are recognized, and nothing opens by itself.
 
 ## Sharing with a browser
