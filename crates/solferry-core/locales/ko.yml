@@ -3,6 +3,7 @@ device:
   unnamed: "이름 없는 기기"
 transfer:
   and_more: "%{first} 외"
+  copied_image: "복사한 이미지"
 about:
   unreachable: "%{name}에 연결할 수 없어요"
   declined: "%{name}에서 거절했어요"

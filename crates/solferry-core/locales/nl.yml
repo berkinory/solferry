@@ -3,6 +3,7 @@ device:
   unnamed: "Naamloos apparaat"
 transfer:
   and_more: "%{first} en meer"
+  copied_image: "Gekopieerde afbeelding"
 about:
   unreachable: "Kan %{name} niet bereiken"
   declined: "%{name} heeft geweigerd"

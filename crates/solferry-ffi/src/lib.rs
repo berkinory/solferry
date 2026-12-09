@@ -148,6 +148,28 @@ impl Solferry {
         );
     }
 
+    /// Sends an image the user copied as a file. `extension` names its format, such as `png`.
+    pub fn send_image(&self, peer: String, bytes: Vec<u8>, extension: String) {
+        let folder = self.data_dir.clone();
+        self.with_node(
+            move |node, listener, target| async move {
+                let Some(target) = target else { return };
+                let name = peer_name(&node, &target);
+                let sent = async {
+                    let image = tokio::task::spawn_blocking(move || stage_image(&folder, &bytes))
+                        .await
+                        .map_err(|error| solferry_core::Error::Protocol(error.to_string()))??;
+                    node.send_image(target, image, &extension).await
+                };
+                if let Err(error) = sent.await {
+                    let problem = Problem::about(&error, &name);
+                    listener.update(Update::SendFailed { name, problem });
+                }
+            },
+            Some(peer),
+        );
+    }
+
     pub fn send_text(&self, peer: String, text: String) {
         self.with_node(
             move |node, listener, target| async move {
@@ -478,6 +500,17 @@ pub(crate) fn adopt(fd: i32) -> Option<std::fs::File> {
 #[cfg(not(unix))]
 pub(crate) fn adopt(_: i32) -> Option<std::fs::File> {
     None
+}
+
+/// A file with no name in the app's own storage, since phones have no shared temporary folder
+/// an app may write to. It goes away with the send.
+fn stage_image(folder: &std::path::Path, bytes: &[u8]) -> solferry_core::Result<std::fs::File> {
+    use std::io::Write;
+    let storage =
+        |error| solferry_core::Error::Storage { path: folder.to_owned(), source: Arc::new(error) };
+    let mut file = tempfile::tempfile_in(folder).map_err(storage)?;
+    file.write_all(bytes).map_err(storage)?;
+    Ok(file)
 }
 
 fn peer_name(node: &solferry_core::Node, target: &EndpointAddr) -> String {

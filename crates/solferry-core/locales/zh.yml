@@ -3,6 +3,7 @@ device:
   unnamed: "未命名设备"
 transfer:
   and_more: "%{first} 等"
+  copied_image: "复制的图片"
 about:
   unreachable: "无法连接 %{name}"
   declined: "%{name} 已拒绝"

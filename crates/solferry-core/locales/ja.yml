@@ -3,6 +3,7 @@ device:
   unnamed: "名前のないデバイス"
 transfer:
   and_more: "%{first} ほか"
+  copied_image: "コピーした画像"
 about:
   unreachable: "%{name} に接続できません"
   declined: "%{name} が拒否しました"

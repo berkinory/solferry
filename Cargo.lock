@@ -8586,6 +8586,7 @@ dependencies = [
  "iroh",
  "qrcode",
  "solferry-core",
+ "tempfile",
  "tokio",
  "tracing",
  "tracing-android",

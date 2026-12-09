@@ -3,6 +3,7 @@ device:
   unnamed: "Пристрій без назви"
 transfer:
   and_more: "%{first} та інші"
+  copied_image: "Скопійоване зображення"
 about:
   unreachable: "Немає зв’язку з %{name}"
   declined: "%{name}: відхилено"

@@ -3,6 +3,7 @@ device:
   unnamed: "Dispositivo senza nome"
 transfer:
   and_more: "%{first} e altri"
+  copied_image: "Immagine copiata"
 about:
   unreachable: "Impossibile raggiungere %{name}"
   declined: "%{name} ha rifiutato"

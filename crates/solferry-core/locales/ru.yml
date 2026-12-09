@@ -3,6 +3,7 @@ device:
   unnamed: "Устройство без имени"
 transfer:
   and_more: "%{first} и другие"
+  copied_image: "Скопированное изображение"
 about:
   unreachable: "Нет связи с %{name}"
   declined: "%{name}: отклонено"

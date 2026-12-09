@@ -3,6 +3,7 @@ device:
   unnamed: "Appareil sans nom"
 transfer:
   and_more: "%{first} et d'autres fichiers"
+  copied_image: "Image copiée"
 about:
   unreachable: "Impossible de joindre %{name}"
   declined: "%{name} a refusé"

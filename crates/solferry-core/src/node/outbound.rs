@@ -4,6 +4,7 @@ use std::time::{Duration, Instant};
 
 use iroh::endpoint::{ConnectOptions, Connection, RecvStream, SendStream};
 use iroh::{EndpointAddr, EndpointId};
+use rust_i18n::t;
 use solferry_proto::{ALPN_TRANSFER, Decision, Offer, OfferReply, read_frame, write_frame};
 
 use super::{Node, Shared};
@@ -53,6 +54,29 @@ impl Node {
         let manifest = tokio::task::spawn_blocking(move || Manifest::named(files, sender_id))
             .await
             .map_err(|error| Error::Protocol(error.to_string()))??;
+        self.deliver(target.into(), Arc::new(manifest)).await
+    }
+
+    /// Sends an image the user copied as a file named for what it is. `image` holds its bytes and
+    /// `extension` names its format, such as `png`.
+    pub async fn send_image(
+        &self,
+        target: impl Into<EndpointAddr>,
+        image: std::fs::File,
+        extension: &str,
+    ) -> Result<SendReport> {
+        let name = format!("{}.{extension}", t!("transfer.copied_image"));
+        if extension.is_empty() || !extension.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return Err(Error::UnsupportedName(name.into()));
+        }
+        let sender_id = self.id();
+        let file = NamedFile { name, file: image };
+        let manifest = tokio::task::spawn_blocking(move || Manifest::named(vec![file], sender_id))
+            .await
+            .map_err(|error| Error::Protocol(error.to_string()))??;
+        if manifest.entries.iter().all(|entry| entry.size == 0) {
+            return Err(Error::NothingToSend);
+        }
         self.deliver(target.into(), Arc::new(manifest)).await
     }
 
