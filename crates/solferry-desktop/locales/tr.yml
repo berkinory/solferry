@@ -121,6 +121,7 @@ texts:
   copy: "Kopyala"
   copied: "Kopyalandı"
   title: "Metin gönder"
+  image_title: "Kopyalanan görseli gönder"
   to: "Alıcı: %{name}"
   paste: "Yapıştır"
   send: "Gönder"

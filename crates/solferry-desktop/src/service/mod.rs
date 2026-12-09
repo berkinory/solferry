@@ -39,6 +39,12 @@ pub enum Command {
         target: Target,
         text: String,
     },
+    /// An image from the clipboard, sent as a file. `extension` names its format.
+    SendImage {
+        target: Target,
+        bytes: Vec<u8>,
+        extension: &'static str,
+    },
     /// Keeps a send for paired devices that aren't there, until they are.
     Queue {
         targets: Vec<Target>,
@@ -138,6 +144,10 @@ pub enum Update {
     SendFailed {
         target: Target,
         paths: Vec<PathBuf>,
+        error: Error,
+    },
+    ImageFailed {
+        name: String,
         error: Error,
     },
     TextShared {

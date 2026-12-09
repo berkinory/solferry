@@ -121,6 +121,7 @@ texts:
   copy: "Kopiëren"
   copied: "Gekopieerd"
   title: "Tekst sturen"
+  image_title: "Gekopieerde afbeelding sturen"
   to: "Aan %{name}"
   paste: "Plakken"
   send: "Versturen"

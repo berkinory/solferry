@@ -1,6 +1,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod assets;
+mod copied_image;
 mod dock;
 mod format;
 mod heic;

@@ -228,6 +228,7 @@ impl AppState {
                 self.address_error = Some(explain(&error).title);
                 self.pairing_address = false;
             }
+            Update::ImageFailed { name, error } => self.text_failed(&name, &error),
             Update::TextShared { name, result } => match result {
                 Ok(()) => self.toast(Tone::Success, t!("toast.text_sent", name = name), None),
                 Err(error) => self.text_failed(&name, &error),

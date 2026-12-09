@@ -121,6 +121,7 @@ texts:
   copy: "복사"
   copied: "복사됨"
   title: "텍스트 보내기"
+  image_title: "복사한 이미지 보내기"
   to: "받는 기기: %{name}"
   paste: "붙여넣기"
   send: "보내기"

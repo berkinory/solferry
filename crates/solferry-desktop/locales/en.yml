@@ -121,6 +121,7 @@ texts:
   copy: "Copy"
   copied: "Copied"
   title: "Send text"
+  image_title: "Send copied image"
   to: "To %{name}"
   paste: "Paste"
   send: "Send"

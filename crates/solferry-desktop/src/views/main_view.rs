@@ -1,5 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use gpui_kit::StatefulInteractiveElement;
@@ -7,8 +8,8 @@ use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::component::{ActiveTheme, TitleBar};
 use gpui_kit::{
     AnyElement, AppContext, Context, Entity, ExternalPaths, FocusHandle, Focusable, FontWeight,
-    InteractiveElement, IntoElement, ParentElement, PathPromptOptions, Render, Styled, Window, div,
-    px,
+    Image, InteractiveElement, IntoElement, ParentElement, PathPromptOptions, Render, Styled,
+    Window, div, px,
 };
 use iroh::EndpointId;
 use rust_i18n::t;
@@ -60,6 +61,8 @@ pub struct MainView {
     pub nav_moves: usize,
     pub copied: bool,
     pub texting: Option<Target>,
+    /// The copied image the text sheet sends instead of text, when the clipboard holds one.
+    pub pasted_image: Option<Arc<Image>>,
     pub toasts_seen: u64,
     pub pill_seen: u64,
     pub transfers_open: bool,
@@ -154,6 +157,7 @@ impl MainView {
             nav_moves: 0,
             copied: false,
             texting: None,
+            pasted_image: None,
             toasts_seen: 0,
             pill_seen: 0,
             transfers_open: false,

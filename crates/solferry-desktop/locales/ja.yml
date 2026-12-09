@@ -121,6 +121,7 @@ texts:
   copy: "コピー"
   copied: "コピーしました"
   title: "テキストを送信"
+  image_title: "コピーした画像を送信"
   to: "宛先: %{name}"
   paste: "貼り付け"
   send: "送信"

@@ -1,8 +1,9 @@
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::input::Textarea;
+use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::{
-    AnyElement, ClipboardItem, Context, IntoElement, ParentElement, SharedString, Styled, Window,
-    div, px,
+    AnyElement, ClipboardItem, Context, IntoElement, ObjectFit, ParentElement, SharedString,
+    Styled, StyledImage, Window, div, img, px,
 };
 use rust_i18n::t;
 
@@ -11,6 +12,7 @@ use super::links;
 use super::main_view::{MainView, Page};
 use super::ui;
 use crate::assets::Glyph;
+use crate::copied_image;
 use crate::service::{Command, Target};
 use crate::state::{AppState, SharedText};
 use crate::tokens::{SPACE_SM, SPACE_XS};
@@ -79,15 +81,30 @@ pub fn sheet(view: &MainView, cx: &mut Context<MainView>) -> AnyElement {
                 .items_center()
                 .justify_between()
                 .child(ui::muted(t!("texts.to", name = name), cx))
-                .child(
-                    Button::new("paste-text")
-                        .xs()
-                        .icon(Glyph::Clipboard)
-                        .label(t!("texts.paste"))
-                        .on_click(cx.listener(|view, _, window, cx| view.paste_text(window, cx))),
-                ),
+                .when(view.pasted_image.is_none(), |row| {
+                    row.child(
+                        Button::new("paste-text")
+                            .xs()
+                            .icon(Glyph::Clipboard)
+                            .label(t!("texts.paste"))
+                            .on_click(
+                                cx.listener(|view, _, window, cx| view.paste_text(window, cx)),
+                            ),
+                    )
+                }),
         )
-        .child(Textarea::new(&view.text_input).h(px(TEXT_HEIGHT)))
+        .child(match &view.pasted_image {
+            Some(image) => ui::padded_well(cx)
+                .items_center()
+                .child(
+                    img(image.clone())
+                        .max_w_full()
+                        .h(px(TEXT_HEIGHT))
+                        .object_fit(ObjectFit::Contain),
+                )
+                .into_any_element(),
+            None => Textarea::new(&view.text_input).h(px(TEXT_HEIGHT)).into_any_element(),
+        })
         .child(
             div().flex().justify_center().pt(px(SPACE_SM)).child(
                 Button::new("send-text")
@@ -97,7 +114,9 @@ pub fn sheet(view: &MainView, cx: &mut Context<MainView>) -> AnyElement {
                     .on_click(cx.listener(|view, _, window, cx| view.send_text(window, cx))),
             ),
         );
-    super::sheet::present(view, t!("texts.title"), content, MainView::leave_page, cx)
+    let title =
+        if view.pasted_image.is_some() { t!("texts.image_title") } else { t!("texts.title") };
+    super::sheet::present(view, title, content, MainView::leave_page, cx)
 }
 
 impl MainView {
@@ -113,13 +132,24 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<MainView>,
     ) {
-        let pasted = cx.read_from_clipboard().and_then(|item| item.text()).unwrap_or_default();
+        self.pasted_image = copied_image::pasted(cx);
+        let pasted = if self.pasted_image.is_some() {
+            String::new()
+        } else {
+            cx.read_from_clipboard().and_then(|item| item.text()).unwrap_or_default()
+        };
         self.text_input.update(cx, |input, cx| input.set_value(pasted, window, cx));
         self.texting = Some(target);
         self.open_page(Page::Text, window, cx);
     }
 
     fn send_text(&mut self, window: &mut Window, cx: &mut Context<MainView>) {
+        if let Some((target, image)) = self.texting.clone().zip(self.pasted_image.take()) {
+            let (bytes, extension) = (image.bytes.clone(), image.format.extension());
+            MainView::command(Command::SendImage { target, bytes, extension }, cx);
+            self.dismiss(MainView::leave_page, window, cx);
+            return;
+        }
         let text = self.text_input.read(cx).value().to_string();
         let Some(target) = self.texting.clone().filter(|_| !text.trim().is_empty()) else { return };
         MainView::command(Command::SendText { target, text }, cx);

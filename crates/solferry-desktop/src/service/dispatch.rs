@@ -1,3 +1,4 @@
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -34,6 +35,11 @@ pub(super) fn dispatch(
             Command::SendText { target: Target { addr, name, .. }, text } => {
                 let result = node.send_text(addr, text).await;
                 let _ = updates.send(Update::TextShared { name, result }).await;
+            }
+            Command::SendImage { target: Target { addr, name, .. }, bytes, extension } => {
+                if let Err(error) = send_image(&node, addr, bytes, extension).await {
+                    let _ = updates.send(Update::ImageFailed { name, error }).await;
+                }
             }
             Command::Cancel(id) => node.cancel(id),
             Command::PairNearby { addr } => pair(&node, addr, &mut updates).await,
@@ -90,6 +96,25 @@ pub(super) fn dispatch(
             | Command::Quit => {}
         }
     });
+}
+
+async fn send_image(
+    node: &Node,
+    addr: EndpointAddr,
+    bytes: Vec<u8>,
+    extension: &str,
+) -> Result<(), Error> {
+    let staged = tokio::task::spawn_blocking(move || {
+        // Unnamed, so it goes away with the send.
+        let mut file = tempfile::tempfile()?;
+        file.write_all(&bytes)?;
+        Ok(file)
+    });
+    let image =
+        staged.await.map_err(|error| Error::Protocol(error.to_string()))?.map_err(|source| {
+            Error::Storage { path: std::env::temp_dir(), source: Arc::new(source) }
+        })?;
+    node.send_image(addr, image, extension).await.map(drop)
 }
 
 /// Queues for a paired device that is away. HEIC photos are converted now when it can't open
