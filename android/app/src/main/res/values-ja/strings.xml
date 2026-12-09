@@ -212,4 +212,6 @@
     <string name="queue_cancel">送信を取り消す</string>
     <string name="notify_queue_delivered">送信待ちのファイルを届けました</string>
     <string name="notify_queue_failed">送信待ちのファイルを届けられませんでした</string>
+    <string name="send_image_title">コピーした画像を送信</string>
+    <string name="error_image_unreadable">コピーした画像を読み込めません</string>
 </resources>

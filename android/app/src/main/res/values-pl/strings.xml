@@ -224,4 +224,6 @@
     <string name="queue_cancel">Anuluj wysyłanie</string>
     <string name="notify_queue_delivered">Oczekujące pliki dostarczone</string>
     <string name="notify_queue_failed">Oczekujące pliki niedostarczone</string>
+    <string name="send_image_title">Wyślij skopiowany obraz</string>
+    <string name="error_image_unreadable">Nie można odczytać skopiowanego obrazu</string>
 </resources>

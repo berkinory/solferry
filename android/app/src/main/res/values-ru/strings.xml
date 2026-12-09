@@ -224,4 +224,6 @@
     <string name="queue_cancel">Отменить отправку</string>
     <string name="notify_queue_delivered">Отложенные файлы доставлены</string>
     <string name="notify_queue_failed">Отложенные файлы не доставлены</string>
+    <string name="send_image_title">Отправить скопированное изображение</string>
+    <string name="error_image_unreadable">Не удаётся прочитать скопированное изображение</string>
 </resources>

@@ -269,9 +269,20 @@ class Engine(private val context: Context) : Listener {
         mutable.update { it.copy(convertHeic = on) }
     }
 
+    /** Text to send from the clipboard. A copied image goes through [pastedImage] instead of as its address. */
     fun pasted(): String? {
+        if (CopiedImage.pasted(context) != null) return null
         val clip = context.getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }
         return clip?.getItemAt(0)?.coerceToText(context)?.toString()
+    }
+
+    fun pastedImage(): Uri? = CopiedImage.pasted(context)
+
+    /** Reads the image off the main thread, since a copied photo can take a moment. */
+    fun sendImage(peer: String, image: Uri) = thread(name = "solferry-image") {
+        val (bytes, extension) = CopiedImage.read(context, image)
+            ?: return@thread mutable.update { it.toast(Tone.Error, context.getString(R.string.error_image_unreadable)) }
+        bridge.sendImage(peer, bytes, extension)
     }
 
     fun clearPairingErrors() = mutable.update { it.copy(joinError = null, addressError = null) }

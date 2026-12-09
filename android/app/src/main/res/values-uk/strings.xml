@@ -224,4 +224,6 @@
     <string name="queue_cancel">Скасувати надсилання</string>
     <string name="notify_queue_delivered">Відкладені файли доставлено</string>
     <string name="notify_queue_failed">Відкладені файли не доставлено</string>
+    <string name="send_image_title">Надіслати скопійоване зображення</string>
+    <string name="error_image_unreadable">Не вдається прочитати скопійоване зображення</string>
 </resources>

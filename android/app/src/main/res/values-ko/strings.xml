@@ -212,4 +212,6 @@
     <string name="queue_cancel">전송 취소</string>
     <string name="notify_queue_delivered">대기 중이던 파일 전달됨</string>
     <string name="notify_queue_failed">대기 중이던 파일 전달 실패</string>
+    <string name="send_image_title">복사한 이미지 보내기</string>
+    <string name="error_image_unreadable">복사한 이미지를 읽을 수 없습니다</string>
 </resources>

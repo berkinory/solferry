@@ -216,4 +216,6 @@
     <string name="queue_cancel">Senden abbrechen</string>
     <string name="notify_queue_delivered">Wartende Dateien zugestellt</string>
     <string name="notify_queue_failed">Wartende Dateien nicht zugestellt</string>
+    <string name="send_image_title">Kopiertes Bild senden</string>
+    <string name="error_image_unreadable">Das kopierte Bild lässt sich nicht lesen</string>
 </resources>

@@ -220,4 +220,6 @@
     <string name="queue_cancel">Annuler l\'envoi</string>
     <string name="notify_queue_delivered">Fichiers en attente remis</string>
     <string name="notify_queue_failed">Fichiers en attente non remis</string>
+    <string name="send_image_title">Envoyer l\'image copiée</string>
+    <string name="error_image_unreadable">Impossible de lire l\'image copiée</string>
 </resources>

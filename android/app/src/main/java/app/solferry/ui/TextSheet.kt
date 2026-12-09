@@ -1,5 +1,7 @@
 package app.solferry.ui
 
+import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -14,21 +16,56 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.solferry.CopiedImage
 import app.solferry.Engine
 import app.solferry.R
 import app.solferry.design.SpaceTokens
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import uniffi.solferry_ffi.PairedDevice
 
-/** Text to send to one device, starting from what is on the clipboard. */
+/** Text to send to one device, starting from what is on the clipboard, or the image copied there. */
 @Composable
-fun TextSheet(device: PairedDevice, engine: Engine, onClose: () -> Unit) = Sheet(stringResource(R.string.send_text_title), onClose) { close ->
+fun TextSheet(device: PairedDevice, engine: Engine, onClose: () -> Unit) {
+    val image = remember { engine.pastedImage() }
+    if (image != null) ImageSheet(device, engine, image, onClose) else WrittenTextSheet(device, engine, onClose)
+}
+
+@Composable
+private fun ImageSheet(device: PairedDevice, engine: Engine, image: Uri, onClose: () -> Unit) = Sheet(stringResource(R.string.send_image_title), onClose) { close ->
+    val context = LocalContext.current
+    val palette = LocalPalette.current
+    val preview by produceState<ImageBitmap?>(null, image) {
+        value = withContext(Dispatchers.IO) { CopiedImage.preview(context, image)?.asImageBitmap() }
+    }
+    Muted(stringResource(R.string.send_text_to, device.name))
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 280.dp).background(palette.page, ControlShape)
+            .border(1.dp, palette.line, ControlShape).padding(SpaceTokens.sm.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        preview?.let { Image(it, null, Modifier.fillMaxWidth().heightIn(max = 264.dp), contentScale = ContentScale.Fit) }
+    }
+    Button(
+        { engine.sendImage(device.identity.id, image); close() }, Modifier.fillMaxWidth(),
+        label = stringResource(R.string.common_send), icon = R.drawable.ic_send, kind = ButtonKind.Primary,
+    )
+}
+
+@Composable
+private fun WrittenTextSheet(device: PairedDevice, engine: Engine, onClose: () -> Unit) = Sheet(stringResource(R.string.send_text_title), onClose) { close ->
     var text by remember { mutableStateOf(engine.pasted().orEmpty()) }
     Muted(stringResource(R.string.send_text_to, device.name))
     TextBox(text, { text = it }, stringResource(R.string.send_text_placeholder)) { engine.pasted()?.let { text += it } }

@@ -220,4 +220,6 @@
     <string name="queue_cancel">Cancel send</string>
     <string name="notify_queue_delivered">Queued files delivered</string>
     <string name="notify_queue_failed">Queued files not delivered</string>
+    <string name="send_image_title">Send copied image</string>
+    <string name="error_image_unreadable">Can\'t read the copied image</string>
 </resources>

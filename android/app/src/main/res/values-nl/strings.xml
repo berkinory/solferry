@@ -216,4 +216,6 @@
     <string name="queue_cancel">Verzenden annuleren</string>
     <string name="notify_queue_delivered">Wachtende bestanden afgeleverd</string>
     <string name="notify_queue_failed">Wachtende bestanden niet afgeleverd</string>
+    <string name="send_image_title">Gekopieerde afbeelding sturen</string>
+    <string name="error_image_unreadable">Kan de gekopieerde afbeelding niet lezen</string>
 </resources>

@@ -216,4 +216,6 @@
     <string name="queue_cancel">Gönderimi iptal et</string>
     <string name="notify_queue_delivered">Bekleyen dosyalar iletildi</string>
     <string name="notify_queue_failed">Bekleyen dosyalar iletilemedi</string>
+    <string name="send_image_title">Kopyalanan görseli gönder</string>
+    <string name="error_image_unreadable">Kopyalanan görsel okunamıyor</string>
 </resources>
