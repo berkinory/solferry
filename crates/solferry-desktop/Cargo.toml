@@ -66,7 +66,7 @@ objc2-user-notifications = { version = "0.3", default-features = false, features
 ] }
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["UI_Notifications"] }
+windows = { version = "0.101", features = ["UI_Notifications"] }
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"
