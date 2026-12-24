@@ -58,6 +58,14 @@ pub fn keep(paths: &[PathBuf], data_dir: &Path) -> Vec<PathBuf> {
     }
 }
 
+/// A preview of a HEIC photo, drawn from a JPEG copy since only macOS reads HEIC.
+pub fn preview(path: &Path) -> Option<Vec<u8>> {
+    let folder = tempfile::Builder::new().prefix("solferry-preview-").tempdir().ok()?;
+    let jpeg = folder.path().join("preview.jpg");
+    convert(path, &jpeg).ok()?;
+    crate::thumbnail::of_path(&jpeg)
+}
+
 /// Removes the copies [`keep`] made for `paths`, leaving everything else alone.
 pub fn release(paths: &[PathBuf], data_dir: &Path) {
     let base = data_dir.join(QUEUED_DIR);
@@ -87,7 +95,7 @@ fn convert_into(paths: &[PathBuf], folder: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-fn is_heic(path: &Path) -> bool {
+pub fn is_heic(path: &Path) -> bool {
     path.is_file()
         && path
             .extension()

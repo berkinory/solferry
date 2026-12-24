@@ -52,6 +52,7 @@
     <string name="browser_body">Un navigateur sur votre réseau peut vous envoyer des fichiers ou du texte.</string>
 
     <!-- Incoming offers and text -->
+    <string name="offer_more">et %d de plus</string>
     <string name="offer_title">Fichiers entrants</string>
     <string name="offer_wants_to_send">%1$s souhaite vous envoyer des fichiers</string>
     <plurals name="offer_files">

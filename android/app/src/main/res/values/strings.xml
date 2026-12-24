@@ -54,6 +54,7 @@
     <string name="browser_body">A browser on your network can send you files or text.</string>
 
     <!-- Incoming offers and text -->
+    <string name="offer_more">and %d more</string>
     <string name="offer_title">Incoming files</string>
     <string name="offer_wants_to_send">%1$s wants to send</string>
     <plurals name="offer_files">

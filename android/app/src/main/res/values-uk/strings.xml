@@ -52,6 +52,7 @@
     <string name="browser_body">Браузер у вашій мережі може надіслати вам файли або текст.</string>
 
     <!-- Incoming offers and text -->
+    <string name="offer_more">і ще %d</string>
     <string name="offer_title">Вхідні файли</string>
     <string name="offer_wants_to_send">%1$s хоче надіслати</string>
     <plurals name="offer_files">

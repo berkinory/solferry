@@ -14,11 +14,13 @@ use crate::types::{Problem, device_id};
 use crate::update::Update;
 use crate::{Listener, Solferry, adopt};
 
-/// A file the app can open again later by `reference`.
+/// A file the app can open again later by `reference`, with a preview as for `SharedFile`.
 #[derive(Clone, Debug, uniffi::Record)]
 pub struct QueuedFile {
     pub name: String,
     pub reference: String,
+    #[uniffi(default = None)]
+    pub preview: Option<Vec<u8>>,
 }
 
 #[derive(Clone, Debug, uniffi::Record)]
@@ -94,7 +96,11 @@ impl Solferry {
     pub fn queue_files(&self, peer: String, files: Vec<QueuedFile>) {
         let sources: Vec<SharedSource> = files
             .into_iter()
-            .map(|file| SharedSource { name: file.name, reference: file.reference })
+            .map(|file| SharedSource {
+                name: file.name,
+                reference: file.reference,
+                preview: file.preview,
+            })
             .collect();
         self.with_node(
             move |node, listener, _| async move {

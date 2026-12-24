@@ -9,14 +9,21 @@ struct HistoryScreen: View {
 
     var body: some View {
         let history = engine.state.history
-        if history.isEmpty {
+        // Transfers still running come first, so what is happening now shows here too.
+        let running = engine.state.transfers.filter(\.running)
+        if history.isEmpty && running.isEmpty {
             NoHistory()
         } else {
             Page(title: "History") {
                 Card(glyph: .history, title: "History") {
-                    ActionButton(label: "Clear", kind: .ghost, scale: .small) { engine.bridge.clearHistory() }
+                    if !history.isEmpty {
+                        ActionButton(label: "Clear", kind: .ghost, scale: .small) { engine.bridge.clearHistory() }
+                    }
                 } content: {
-                    Well { ForEach(Array(history.enumerated()), id: \.offset) { Past(entry: $0.element, onOpen: opener(for: $0.element)) } }
+                    Well {
+                        ForEach(running) { transfer in Live(transfer: transfer) { engine.bridge.cancel(transfer: transfer.id) } }
+                        ForEach(Array(history.enumerated()), id: \.offset) { Past(entry: $0.element, onOpen: opener(for: $0.element)) }
+                    }
                 }
             }
             .quickLookPreview($preview)
@@ -60,6 +67,51 @@ private struct NoHistory: View {
         .background(palette.page.ignoresSafeArea())
         .navigationTitle("History")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Laid out like a finished row, with progress along its foot.
+private struct Live: View {
+    @Environment(\.palette) private var palette
+    let transfer: Transfer
+    let onCancel: () -> Void
+
+    var body: some View {
+        let tone = transfer.phase == .reconnecting ? reconnecting : palette.inkMuted
+        let status = switch transfer.phase {
+        case .waiting: String(localized: "Waiting for \(transfer.peerName)")
+        case .reconnecting: String(localized: "Reconnecting to \(transfer.peerName)")
+        default: transfer.peerName
+        }
+        VStack(spacing: SpaceTokens.sm) {
+            HStack(spacing: SpaceTokens.md) {
+                Tile(glyph: transfer.sending ? .upload : .download, fill: palette.control, tone: palette.inkMuted)
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: SpaceTokens.sm) {
+                        Text(transfer.label).lineLimit(1)
+                        Spacer(minLength: 0)
+                        if transfer.phase != .waiting {
+                            Muted(verbatim: "\(Int(transfer.fraction * 100))%", color: tone).fixedSize().contentTransition(.numericText())
+                        }
+                    }
+                    Muted(verbatim: status, color: tone).lineLimit(1)
+                }
+                Button(action: onCancel) {
+                    Icon(.cancel, tint: palette.inkMuted, size: 14).frame(width: 32, height: 32).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Cancel")
+            }
+            GeometryReader { space in
+                Capsule().fill(palette.control)
+                    .overlay(alignment: .leading) {
+                        Capsule().fill(transfer.phase == .reconnecting ? reconnecting : palette.ink)
+                            .frame(width: space.size.width * min(max(transfer.fraction, 0), 1))
+                    }
+            }
+            .frame(height: 2)
+        }
+        .padding(SpaceTokens.sm)
     }
 }
 

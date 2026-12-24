@@ -131,6 +131,7 @@ offers:
   files:
     one: "파일 1개"
     other: "파일 %{count}개"
+  more: "외 %{count}개"
   wants_to_send: "%{name}에서 파일을 보내려고 해요"
   accept: "수락"
   always: "항상 수락"

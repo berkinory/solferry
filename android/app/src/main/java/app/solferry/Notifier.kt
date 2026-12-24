@@ -9,10 +9,13 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import uniffi.solferry_ffi.Incoming
 
 /** System notifications for things that need a person: offers, pairing, shared text and arrivals. */
 object Notifier {
@@ -59,12 +62,19 @@ object Notifier {
             .setContentIntent(opener(context))
             .build()
 
-    /** Only plain answers: always accepting a device is a choice to make in the app. */
-    fun offer(context: Context, key: ULong, name: String) =
-        show(context, context.getString(R.string.offer_title), context.getString(R.string.notify_offer_body, name), OFFER, key.toInt()) {
+    /** Only plain answers: always accepting a device is a choice to make in the app. Shows the first picture a paired device sent. */
+    fun offer(context: Context, incoming: Incoming) {
+        val key = incoming.key
+        val picture = incoming.items.firstNotNullOfOrNull { it.preview }?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+        show(context, context.getString(R.string.offer_title), context.getString(R.string.notify_offer_body, incoming.name), OFFER, key.toInt()) {
+            if (picture != null) {
+                setLargeIcon(picture)
+                setStyle(NotificationCompat.BigPictureStyle().bigPicture(picture).bigLargeIcon(null as Bitmap?))
+            }
             addAction(0, context.getString(R.string.offer_accept), OfferAnswers.intent(context, key, true))
             addAction(0, context.getString(R.string.common_decline), OfferAnswers.intent(context, key, false))
         }
+    }
 
     fun pairing(context: Context, key: ULong, name: String) =
         show(context, context.getString(R.string.pair_request_title), context.getString(R.string.notify_pairing_body, name), PAIRING, key.toInt())

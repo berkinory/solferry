@@ -161,11 +161,18 @@ final class Engine {
         let wantJpeg = Heic.enabled ? Set(peers.filter { Heic.wanted(platform(of: $0)) }) : []
         Task.detached { [weak self] in
             let jpegs = wantJpeg.isEmpty ? [:] : Heic.jpegCopies(of: urls)
+            let previews = Previews.of(urls)
             for peer in peers {
                 let chosen = wantJpeg.contains(peer) ? urls.map { jpegs[$0] ?? $0 } : urls
                 if away.contains(peer) {
                     // The queue keeps a private copy of each, so a JPEG copy is what a queued send delivers.
-                    let kept = chosen.compactMap(QueueFiles.keep)
+                    let kept = chosen.enumerated().compactMap { index, url in
+                        QueueFiles.keep(url).map { file in
+                            var file = file
+                            file.preview = Previews.at(index, in: previews)
+                            return file
+                        }
+                    }
                     if kept.count == urls.count {
                         bridge.queueFiles(peer: peer, files: kept)
                     } else {
@@ -174,7 +181,13 @@ final class Engine {
                     }
                     continue
                 }
-                let files = chosen.compactMap(Outbox.open)
+                let files = chosen.enumerated().compactMap { index, url in
+                    Outbox.open(url).map { file in
+                        var file = file
+                        file.preview = Previews.at(index, in: previews)
+                        return file
+                    }
+                }
                 if !files.isEmpty { bridge.sendFiles(peer: peer, files: files) }
             }
             Outbox.discard(urls + jpegs.values)

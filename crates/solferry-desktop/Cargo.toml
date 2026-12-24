@@ -10,6 +10,8 @@ publish = false
 solferry-core.workspace = true
 futures.workspace = true
 gpui-kit.workspace = true
+# Also turns on more formats for the core's previews. GPUI builds them anyway.
+image = { workspace = true, features = ["bmp", "gif", "tiff", "webp"] }
 iroh.workspace = true
 qrcode.workspace = true
 rust-i18n.workspace = true

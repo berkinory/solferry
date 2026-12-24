@@ -131,6 +131,7 @@ offers:
   files:
     one: "1 dosya"
     other: "%{count} dosya"
+  more: "ve %{count} tane daha"
   wants_to_send: "%{name} dosya göndermek istiyor"
   accept: "Kabul et"
   always: "Her zaman kabul et"

@@ -116,7 +116,7 @@ fn copy(spooled: &NamedFile) -> Result<NamedFile> {
         path: PathBuf::from(&spooled.name),
         source: std::sync::Arc::new(error),
     })?;
-    Ok(NamedFile { name: spooled.name.clone(), file })
+    Ok(NamedFile { name: spooled.name.clone(), file, preview: None })
 }
 
 /// Shares text with paired devices. They copy it, or show it to copy if they ask first.
