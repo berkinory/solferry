@@ -5,8 +5,9 @@ mod messages;
 
 pub use frame::{FrameError, MAX_FRAME_LEN, read_frame, read_small_frame, write_frame};
 pub use messages::{
-    Decision, Entry, FileResult, FileStart, Finalized, Hello, Offer, OfferReply, PairChallenge,
-    PairReply, PairRequest, PairReveal, RelayLinks, SharedText, Ticket,
+    Decision, Entry, FileResult, FileStart, Finalized, Hello, Offer, OfferReply, PREVIEW_BYTES,
+    PREVIEW_ITEMS, PREVIEW_SIDE, PairChallenge, PairReply, PairRequest, PairReveal, Preview,
+    RelayLinks, SharedText, Ticket,
 };
 
 pub const ALPN_TRANSFER: &[u8] = b"solferry/1";

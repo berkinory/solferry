@@ -65,11 +65,14 @@ pub trait Listener: Send + Sync {
 }
 
 /// A file the app opened for sending. The bridge takes ownership of `fd` and closes it when the
-/// transfer ends, so the app must detach it rather than close it.
+/// transfer ends, so the app must detach it rather than close it. `preview` is a JPEG of it for
+/// paired devices, at most 256 pixels a side and 32 KiB.
 #[derive(Clone, Debug, uniffi::Record)]
 pub struct SharedFile {
     pub name: String,
     pub fd: i32,
+    #[uniffi(default = None)]
+    pub preview: Option<Vec<u8>>,
 }
 
 #[derive(Clone, Copy, Debug, uniffi::Enum)]
@@ -133,7 +136,10 @@ impl Solferry {
     pub fn send_files(&self, peer: String, files: Vec<SharedFile>) {
         let named: Vec<NamedFile> = files
             .into_iter()
-            .filter_map(|shared| Some(NamedFile { file: adopt(shared.fd)?, name: shared.name }))
+            .filter_map(|shared| {
+                let file = adopt(shared.fd)?;
+                Some(NamedFile { file, name: shared.name, preview: shared.preview })
+            })
             .collect();
         self.with_node(
             move |node, listener, target| async move {
@@ -148,8 +154,15 @@ impl Solferry {
         );
     }
 
-    /// Sends an image the user copied as a file. `extension` names its format, such as `png`.
-    pub fn send_image(&self, peer: String, bytes: Vec<u8>, extension: String) {
+    /// Sends an image the user copied as a file. `extension` names its format, such as `png`, and
+    /// `preview` is as for [`SharedFile`].
+    pub fn send_image(
+        &self,
+        peer: String,
+        bytes: Vec<u8>,
+        extension: String,
+        preview: Option<Vec<u8>>,
+    ) {
         let folder = self.data_dir.clone();
         self.with_node(
             move |node, listener, target| async move {
@@ -159,7 +172,7 @@ impl Solferry {
                     let image = tokio::task::spawn_blocking(move || stage_image(&folder, &bytes))
                         .await
                         .map_err(|error| solferry_core::Error::Protocol(error.to_string()))??;
-                    node.send_image(target, image, &extension).await
+                    node.send_image(target, image, &extension, preview).await
                 };
                 if let Err(error) = sent.await {
                     let problem = Problem::about(&error, &name);

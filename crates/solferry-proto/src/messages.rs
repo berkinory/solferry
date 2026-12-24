@@ -30,7 +30,25 @@ pub struct Offer {
     pub transfer_id: Vec<u8>,
     #[prost(message, repeated, tag = "2")]
     pub entries: Vec<Entry>,
+    /// Small pictures of the first files, sent only to paired devices.
+    #[prost(message, repeated, tag = "3")]
+    pub previews: Vec<Preview>,
 }
+
+/// A JPEG of at most [`PREVIEW_SIDE`] pixels a side and [`PREVIEW_BYTES`] bytes, picturing the
+/// offer entry at `index`.
+#[derive(Clone, PartialEq, Message)]
+pub struct Preview {
+    #[prost(uint32, tag = "1")]
+    pub index: u32,
+    #[prost(bytes = "vec", tag = "2")]
+    pub jpeg: Vec<u8>,
+}
+
+/// How many of an offer's first items may come with a preview, and how many receivers list.
+pub const PREVIEW_ITEMS: usize = 3;
+pub const PREVIEW_SIDE: u32 = 256;
+pub const PREVIEW_BYTES: usize = 32 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enumeration)]
 #[repr(i32)]

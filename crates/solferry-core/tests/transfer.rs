@@ -30,7 +30,9 @@ async fn peer(name: &str, visibility: Visibility) -> Peer {
 }
 
 async fn start(data: &Path) -> (Node, mpsc::Receiver<IncomingOffer>) {
-    Node::start(NodeOptions { data_dir: data.to_owned(), isolated: true }).await.unwrap()
+    Node::start(NodeOptions { data_dir: data.to_owned(), isolated: true, thumbnailer: None })
+        .await
+        .unwrap()
 }
 
 fn write_random(path: &Path, size: usize) {

@@ -9,7 +9,7 @@ use iroh::protocol::{AcceptError, ProtocolHandler};
 use solferry_proto::{Decision, Hello, Offer, OfferReply, close, read_frame, write_frame};
 use tokio::sync::oneshot;
 
-use super::{Node, Shared};
+use super::{Node, Shared, accepted};
 use crate::config::Visibility;
 use crate::error::{Error, Result, StorageContext};
 use crate::event::{Direction, Event, TransferId};
@@ -18,8 +18,8 @@ use crate::transfer::paths::crosses_symlink;
 use crate::transfer::receiver::{self, Plan};
 use crate::transfer::segments;
 use crate::transfer::{
-    Meter, Staging, exchange_hello, remote_failure, transfer_label, validate_offer,
-    within_handshake,
+    Meter, OfferItem, Staging, exchange_hello, offer_items, remote_failure, transfer_label,
+    validate_offer, within_handshake,
 };
 use crate::trust::Device;
 
@@ -38,6 +38,10 @@ pub struct OfferSummary {
     pub files: usize,
     pub bytes: u64,
     pub first_path: String,
+    /// The first files and folders at the top of the offer, with pictures from paired devices.
+    pub items: Vec<OfferItem>,
+    /// How many more files and folders at the top follow `items`.
+    pub more_items: usize,
     pub platform: Option<crate::Platform>,
 }
 
@@ -83,7 +87,7 @@ impl ProtocolHandler for TransferHandler {
     }
 }
 
-async fn serve(shared: &Shared, connection: &Connection) -> Result<()> {
+async fn serve(shared: &Arc<Shared>, connection: &Connection) -> Result<()> {
     let peer = connection.remote_id();
     if shared.trust().is_blocked(&peer) {
         connection.close(close::NOT_PAIRED.into(), b"pair first");
@@ -126,8 +130,9 @@ async fn serve(shared: &Shared, connection: &Connection) -> Result<()> {
         }
     };
 
+    let key = accepted::key(peer, &offer.entries);
     let summary = summarize(id, peer, &hello, device.as_ref(), &offer);
-    let Some(destination) = decide(shared, connection, summary).await else {
+    let Some(destination) = decide(shared, connection, key, summary).await else {
         refuse(connection, &mut send, Decision::Declined).await?;
         return Ok(());
     };
@@ -145,6 +150,7 @@ async fn serve(shared: &Shared, connection: &Connection) -> Result<()> {
         return Err(Error::NoSpace);
     }
     accept(&mut send, segments::flatten(&progress)).await?;
+    shared.accepted().hold(key, id, destination.clone());
 
     let files = offer.entries.iter().filter(|entry| !entry.is_dir).count();
     let route = current_route(connection);
@@ -161,7 +167,13 @@ async fn serve(shared: &Shared, connection: &Connection) -> Result<()> {
     });
     shared.track(id, connection);
     let meter = Arc::new(Meter::start(id, resumed, bytes, shared.events.clone()));
-    let plan = Plan { destination, entries: offer.entries, targets, progress, staging };
+    let plan = Plan {
+        destination: destination.clone(),
+        entries: offer.entries,
+        targets,
+        progress,
+        staging,
+    };
     let throttle = shared.relay_limit.receiving(connection);
     let result = tokio::select! {
         result = receiver::run(connection, &mut send, plan, meter, throttle) => result,
@@ -169,12 +181,39 @@ async fn serve(shared: &Shared, connection: &Connection) -> Result<()> {
     }
     .map_err(|error| remote_failure(connection, error));
     shared.untrack(id);
-    let event = match result {
-        Ok(saved) => Event::Completed { id, path: saved.into_iter().next() },
-        Err(error) => Event::Failed { id, error },
-    };
-    shared.publish(event);
+    settle(shared, id, key, destination, result);
     Ok(())
+}
+
+/// Tells the app how a transfer ended. A lost connection is not the end yet: the sender is
+/// likely to come back for the rest, so the transfer waits for it, as the sender's side does.
+fn settle(
+    shared: &Arc<Shared>,
+    id: TransferId,
+    key: TransferId,
+    destination: PathBuf,
+    result: Result<Vec<PathBuf>>,
+) {
+    let error = match result {
+        Ok(saved) => {
+            shared.accepted().release(key);
+            return shared.publish(Event::Completed { id, path: saved.into_iter().next() });
+        }
+        Err(error) if error.is_retryable() => error,
+        Err(error) => {
+            shared.accepted().release(key);
+            return shared.publish(Event::Failed { id, error });
+        }
+    };
+    let since = shared.accepted().hold(key, id, destination);
+    let _ = shared.events.send(Event::Reconnecting { id, reason: error.clone() });
+    let shared = shared.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(accepted::GRACE).await;
+        if shared.accepted().expire(key, since) {
+            shared.publish(Event::Failed { id, error });
+        }
+    });
 }
 
 pub(super) fn admits_stranger(shared: &Shared, connection: &Connection) -> bool {
@@ -197,6 +236,7 @@ fn summarize(
     device: Option<&Device>,
     offer: &Offer,
 ) -> OfferSummary {
+    let (items, more_items) = offer_items(&offer.entries, &offer.previews, device.is_some());
     OfferSummary {
         id,
         peer,
@@ -207,14 +247,23 @@ fn summarize(
         files: offer.entries.iter().filter(|entry| !entry.is_dir).count(),
         bytes: offer.entries.iter().map(|entry| entry.size).sum(),
         first_path: offer.entries.first().map(|entry| entry.path.clone()).unwrap_or_default(),
+        items,
+        more_items,
     }
 }
 
+/// Where to save an offer, or None when declined. An offer resuming a transfer the user already
+/// accepted keeps that answer instead of asking again.
 async fn decide(
     shared: &Shared,
     connection: &Connection,
+    key: TransferId,
     summary: OfferSummary,
 ) -> Option<PathBuf> {
+    let earlier = shared.accepted().destination(key);
+    if earlier.is_some() {
+        return earlier;
+    }
     let (reply, decision) = oneshot::channel();
     shared.offers.send(IncomingOffer { summary, reply }).await.ok()?;
     tokio::select! {

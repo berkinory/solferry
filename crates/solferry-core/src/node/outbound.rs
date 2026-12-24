@@ -2,10 +2,13 @@ use std::path::{self, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use iroh::EndpointAddr;
 use iroh::endpoint::{ConnectOptions, Connection, RecvStream, SendStream};
-use iroh::{EndpointAddr, EndpointId};
 use rust_i18n::t;
-use solferry_proto::{ALPN_TRANSFER, Decision, Offer, OfferReply, read_frame, write_frame};
+use solferry_proto::{
+    ALPN_TRANSFER, Decision, Offer, OfferReply, Preview, read_frame, write_frame,
+};
+use tokio::sync::Notify;
 
 use super::{Node, Shared};
 use crate::error::{Error, Result};
@@ -14,7 +17,7 @@ use crate::net::local_transport_config;
 use crate::route::{self, Route, current_route};
 use crate::transfer::segments;
 use crate::transfer::{Manifest, Meter, NamedFile, exchange_hello, remote_failure};
-use crate::transfer::{sender, transfer_label};
+use crate::transfer::{draw_previews, sender, transfer_label};
 
 const FIRST_CONTACT_WINDOW: Duration = Duration::from_secs(20);
 const RESUME_WINDOW: Duration = Duration::from_secs(300);
@@ -57,20 +60,21 @@ impl Node {
         self.deliver(target.into(), Arc::new(manifest)).await
     }
 
-    /// Sends an image the user copied as a file named for what it is. `image` holds its bytes and
-    /// `extension` names its format, such as `png`.
+    /// Sends an image the user copied as a file named for what it is. `image` holds its bytes,
+    /// `extension` names its format, such as `png`, and `preview` is as for [`NamedFile`].
     pub async fn send_image(
         &self,
         target: impl Into<EndpointAddr>,
         image: std::fs::File,
         extension: &str,
+        preview: Option<Vec<u8>>,
     ) -> Result<SendReport> {
         let name = format!("{}.{extension}", t!("transfer.copied_image"));
         if extension.is_empty() || !extension.chars().all(|c| c.is_ascii_alphanumeric()) {
             return Err(Error::UnsupportedName(name.into()));
         }
         let sender_id = self.id();
-        let file = NamedFile { name, file: image };
+        let file = NamedFile { name, file: image, preview };
         let manifest = tokio::task::spawn_blocking(move || Manifest::named(vec![file], sender_id))
             .await
             .map_err(|error| Error::Protocol(error.to_string()))??;
@@ -85,8 +89,8 @@ impl Node {
         target: EndpointAddr,
         manifest: Arc<Manifest>,
     ) -> Result<SendReport> {
-        let started = Instant::now();
         let peer_name = self.shared.trust().get(&target.id).map(|device| device.name.clone());
+        let stop = Stop::register(&self.shared, manifest.id);
         let _ = self.shared.events.send(Event::Waiting {
             id: manifest.id,
             peer: target.id,
@@ -94,39 +98,114 @@ impl Node {
             label: transfer_label(&manifest.entries),
             bytes: manifest.entries.iter().map(|entry| entry.size).sum(),
         });
+        // Cancelling closes the connection if there is one; this covers the waits between.
+        let outcome = tokio::select! {
+            outcome = self.attempts(target, &manifest) => outcome,
+            () = stop.signal.notified() => Err(Error::Cancelled),
+        };
+        match outcome {
+            Err(error) => {
+                self.shared.publish(Event::Failed { id: manifest.id, error: error.clone() });
+                Err(error)
+            }
+            Ok(report) => {
+                let path = manifest.first_file().and_then(|file| path::absolute(file).ok());
+                self.shared.publish(Event::Completed { id: manifest.id, path });
+                Ok(report)
+            }
+        }
+    }
+
+    /// Tries until the files arrive, or until the device stays gone for too long.
+    async fn attempts(&self, target: EndpointAddr, manifest: &Arc<Manifest>) -> Result<SendReport> {
+        let previews = self.previews_for(&target, manifest).await;
         let mut delay = RETRY_BASE;
-        let mut reached = false;
+        let mut contact = Contact::default();
+        // Counted from the last time files were moving, so a long transfer that drops late
+        // gets the same chance to come back as one that drops early.
+        let mut since = Instant::now();
         loop {
-            let outcome = attempt(&self.shared, target.clone(), &manifest, &mut reached).await;
-            let window = if reached { RESUME_WINDOW } else { FIRST_CONTACT_WINDOW };
+            contact.moving = false;
+            let outcome =
+                attempt(&self.shared, target.clone(), manifest, &previews, &mut contact).await;
+            if contact.moving {
+                since = Instant::now();
+                delay = RETRY_BASE;
+            }
+            let window = if contact.reached { RESUME_WINDOW } else { FIRST_CONTACT_WINDOW };
             match outcome {
-                Err(error) if error.is_retryable() && started.elapsed() < window => {
+                Err(error) if error.is_retryable() && since.elapsed() < window => {
                     tracing::info!(%error, "retrying transfer");
                     let id = manifest.id;
                     let _ = self.shared.events.send(Event::Reconnecting { id, reason: error });
                     tokio::time::sleep(delay).await;
                     delay = (delay * 2).min(RETRY_MAX);
                 }
-                Err(error) => {
-                    let event = Event::Failed { id: manifest.id, error: error.clone() };
-                    self.shared.publish(event);
-                    return Err(error);
-                }
-                Ok(report) => {
-                    let path = manifest.first_file().and_then(|file| path::absolute(file).ok());
-                    self.shared.publish(Event::Completed { id: manifest.id, path });
-                    return Ok(report);
-                }
+                outcome => return outcome,
             }
         }
     }
+
+    /// Pictures of the first files, drawn only for a paired device: anyone else could decline
+    /// after seeing them.
+    async fn previews_for(&self, target: &EndpointAddr, manifest: &Arc<Manifest>) -> Vec<Preview> {
+        if self.shared.trust().get(&target.id).is_none() {
+            return Vec::new();
+        }
+        let (manifest, thumbnailer) = (manifest.clone(), self.shared.thumbnailer.clone());
+        tokio::task::spawn_blocking(move || {
+            draw_previews(
+                &manifest.entries,
+                &manifest.sources,
+                &manifest.previews,
+                thumbnailer.as_ref(),
+            )
+        })
+        .await
+        .unwrap_or_default()
+    }
+}
+
+/// Lets [`Node::cancel`] reach a send while it runs.
+struct Stop<'a> {
+    shared: &'a Shared,
+    id: TransferId,
+    signal: Arc<Notify>,
+}
+
+impl<'a> Stop<'a> {
+    fn register(shared: &'a Shared, id: TransferId) -> Self {
+        let signal = Arc::new(Notify::new());
+        shared.sending().insert(id, signal.clone());
+        Self { shared, id, signal }
+    }
+}
+
+impl Drop for Stop<'_> {
+    fn drop(&mut self) {
+        let mut sending = self.shared.sending();
+        // The same files sent again at once share an id; leave the newer send's entry alone.
+        if sending.get(&self.id).is_some_and(|signal| Arc::ptr_eq(signal, &self.signal)) {
+            sending.remove(&self.id);
+        }
+    }
+}
+
+/// How far attempts at a transfer got.
+#[derive(Default)]
+struct Contact {
+    /// Some attempt connected to the device.
+    reached: bool,
+    /// The latest attempt had its offer accepted, so files were moving when it ended.
+    moving: bool,
 }
 
 async fn attempt(
     shared: &Shared,
     target: EndpointAddr,
     manifest: &Arc<Manifest>,
-    reached: &mut bool,
+    previews: &[Preview],
+    contact: &mut Contact,
 ) -> Result<SendReport> {
     let peer = target.id;
     let mut options = ConnectOptions::new();
@@ -142,12 +221,12 @@ async fn attempt(
         .await
         .map_err(|error| unreachable(&error))?;
     let connection = connecting.await.map_err(|error| unreachable(&error))?;
-    *reached = true;
+    contact.reached = true;
     shared.share_relays(peer);
     shared.track(manifest.id, &connection);
     let result = async {
         let (send, recv) = connection.open_bi().await.map_err(|_| Error::ConnectionLost)?;
-        negotiate(shared, &connection, send, recv, manifest, peer).await
+        negotiate(shared, &connection, send, recv, manifest, previews, &mut contact.moving).await
     }
     .await;
     shared.untrack(manifest.id);
@@ -160,10 +239,16 @@ async fn negotiate(
     mut send: SendStream,
     mut recv: RecvStream,
     manifest: &Arc<Manifest>,
-    peer: EndpointId,
+    previews: &[Preview],
+    moving: &mut bool,
 ) -> Result<SendReport> {
+    let peer = connection.remote_id();
     let hello = exchange_hello(&mut send, &mut recv, &shared.config.name).await?;
-    let offer = Offer { transfer_id: manifest.id.0.to_vec(), entries: manifest.entries.clone() };
+    let offer = Offer {
+        transfer_id: manifest.id.0.to_vec(),
+        entries: manifest.entries.clone(),
+        previews: previews.to_vec(),
+    };
     write_frame(&mut send, &offer).await?;
     let reply: OfferReply = read_frame(&mut recv).await?;
     match reply.decision() {
@@ -175,6 +260,7 @@ async fn negotiate(
     }
     let progress = segments::unflatten(&manifest.entries, &reply.offsets)
         .ok_or_else(|| Error::Protocol("resume table does not match the offer".to_owned()))?;
+    *moving = true;
 
     let route = current_route(connection);
     let bytes: u64 = manifest.entries.iter().map(|entry| entry.size).sum();
