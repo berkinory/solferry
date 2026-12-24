@@ -96,7 +96,7 @@ struct OfferCard: View {
                     title: "\(incoming.name) wants to send",
                     detail: "\(files), \(bytes(incoming.bytes))"
                 )
-                if incoming.files == 1 { Text(incoming.firstPath).lineLimit(1).truncationMode(.middle).foregroundStyle(palette.inkMuted) }
+                OfferContents(incoming: incoming)
                 ViewThatFits(in: .horizontal) {
                     answers
                     VStack(spacing: SpaceTokens.sm) { answers }
