@@ -2,6 +2,20 @@
 
 Written by hand for people using Solferry. Each release's section becomes its GitHub release notes.
 
+## Unreleased
+
+### Added
+
+- Copy an image and press a device's clipboard button to send it. It arrives like any other file you send, and the other device's clipboard is left alone. Works on desktop and Android.
+- Offers list the first three files and folders by name, with how many more there are. From a paired device, photos among them show a small picture, a single photo shows larger, and Android shows it in the notification too. Unpaired devices only ever show names.
+- History shows transfers while they run, at the top with how far they are, and you can cancel them from there.
+
+### Fixed
+
+- A transfer that loses its connection keeps trying for five minutes after it last moved, however long it has been running, and the receiving device takes it back without asking again. Before, a transfer that had run for over five minutes gave up at the first drop, the receiver showed it as failed, and someone had to accept it again.
+- Cancelling a send while it waits to reconnect stops it at once. Before, it kept trying for up to five minutes.
+- Updated the JSON library to a version with security fixes.
+
 ## 0.0.6 - 2026-11-30
 
 ### Changed
