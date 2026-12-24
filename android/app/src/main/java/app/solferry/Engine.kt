@@ -74,7 +74,7 @@ class Engine(private val context: Context) : Listener {
                 if (update.autoCopy) copy(update.text)
                 Notifier.text(context, update.name, update.autoCopy)
             }
-            is Update.Offer -> Notifier.offer(context, update.incoming.key, update.incoming.name)
+            is Update.Offer -> Notifier.offer(context, update.incoming)
             is Update.OfferGone -> Notifier.settleOffer(context, update.key)
             is Update.PairingRequest -> Notifier.pairing(context, update.key, update.name)
             is Update.PairingGone -> Notifier.settlePairing(context, update.key)
@@ -225,11 +225,12 @@ class Engine(private val context: Context) : Listener {
     /** Converts HEIC photos now for a device that can't open them, since it may be days before it's back. */
     private fun queueUris(peer: String, uris: List<Uri>) = thread(name = "solferry-queue") {
         val jpeg = state.value.convertHeic && Heic.wanted(platform(peer))
-        val kept = uris.map { uri ->
+        val kept = uris.mapIndexed { index, uri ->
             val name = outbox.displayName(uri)
             val heic = jpeg && Heic.matches(name, context.contentResolver.getType(uri))
-            (if (heic) QueueSources.keepJpeg(context, uri, name) else null)
+            val file = (if (heic) QueueSources.keepJpeg(context, uri, name) else null)
                 ?: QueueSources.keep(context, uri, name)?.let { QueuedFile(name, it) }
+            if (index < Previews.FIRST) file?.copy(preview = Previews.of(context, uri)) else file
         }
         val files = kept.filterNotNull()
         if (files.size == uris.size) return@thread bridge.queueFiles(peer, files)
@@ -282,7 +283,7 @@ class Engine(private val context: Context) : Listener {
     fun sendImage(peer: String, image: Uri) = thread(name = "solferry-image") {
         val (bytes, extension) = CopiedImage.read(context, image)
             ?: return@thread mutable.update { it.toast(Tone.Error, context.getString(R.string.error_image_unreadable)) }
-        bridge.sendImage(peer, bytes, extension)
+        bridge.sendImage(peer, bytes, extension, Previews.of(context, image))
     }
 
     fun clearPairingErrors() = mutable.update { it.copy(joinError = null, addressError = null) }

@@ -131,6 +131,7 @@ offers:
   files:
     one: "1 個のファイル"
     other: "%{count} 個のファイル"
+  more: "ほか%{count}件"
   wants_to_send: "%{name} がファイルを送ろうとしています"
   accept: "承認"
   always: "常に承認"

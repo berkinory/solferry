@@ -108,13 +108,13 @@ async fn send_image(
         // Unnamed, so it goes away with the send.
         let mut file = tempfile::tempfile()?;
         file.write_all(&bytes)?;
-        Ok(file)
+        Ok((file, solferry_core::thumbnail::of_bytes(&bytes)))
     });
-    let image =
+    let (image, preview) =
         staged.await.map_err(|error| Error::Protocol(error.to_string()))?.map_err(|source| {
             Error::Storage { path: std::env::temp_dir(), source: Arc::new(source) }
         })?;
-    node.send_image(addr, image, extension).await.map(drop)
+    node.send_image(addr, image, extension, preview).await.map(drop)
 }
 
 /// Queues for a paired device that is away. HEIC photos are converted now when it can't open

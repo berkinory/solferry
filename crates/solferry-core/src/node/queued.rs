@@ -155,7 +155,7 @@ impl Node {
                         path: source.name.clone().into(),
                         source: Arc::new(std::io::ErrorKind::NotFound.into()),
                     })?;
-                    Ok(NamedFile { name: source.name, file })
+                    Ok(NamedFile { name: source.name, file, preview: source.preview })
                 });
                 Manifest::named(named.collect::<Result<_>>()?, sender)
             }

@@ -32,7 +32,7 @@ class Outbox(private val context: Context) {
         Heic.convert(context, uri, name, folder)?.let { uri to it }
     }.toMap()
 
-    /** Opens each document, or its JPEG copy, for the core, which reads it through /proc/self/fd and closes it. */
+    /** Opens each document, or its JPEG copy, for the core, which reads it through /proc/self/fd and closes it. The first few come with previews. */
     fun open(uris: List<Uri>, jpegs: Map<Uri, File> = emptyMap()): List<SharedFile>? {
         val opened = mutableListOf<ParcelFileDescriptor>()
         val files = try {
@@ -48,7 +48,9 @@ class Outbox(private val context: Context) {
             opened.forEach { it.close() }
             return null
         }
-        return files.map { (name, file) -> SharedFile(name, file.detachFd()) }.takeIf { it.isNotEmpty() }
+        val previews = uris.take(Previews.FIRST).map { Previews.of(context, it) }
+        return files.mapIndexed { index, (name, file) -> SharedFile(name, file.detachFd(), previews.getOrNull(index)) }
+            .takeIf { it.isNotEmpty() }
     }
 
     fun displayName(uri: Uri): String {

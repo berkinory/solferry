@@ -52,6 +52,7 @@
     <string name="browser_body">同じネットワークのブラウザから、ファイルやテキストを受け取れます。</string>
 
     <!-- Incoming offers and text -->
+    <string name="offer_more">ほか%d件</string>
     <string name="offer_title">ファイルの受信リクエスト</string>
     <string name="offer_wants_to_send">%1$s がファイルを送ろうとしています</string>
     <plurals name="offer_files">

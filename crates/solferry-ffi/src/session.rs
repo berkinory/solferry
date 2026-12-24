@@ -136,7 +136,8 @@ pub async fn start(
     shelf: &Arc<Shelf>,
     listener: &Arc<dyn Listener>,
 ) -> Option<Session> {
-    let (node, mut offers) = match Node::start(NodeOptions { data_dir, isolated: false }).await {
+    let options = NodeOptions { data_dir, isolated: false, thumbnailer: None };
+    let (node, mut offers) = match Node::start(options).await {
         Ok(started) => started,
         Err(error) => {
             listener.update(Update::StartFailed {

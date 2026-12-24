@@ -32,7 +32,7 @@ Pick the files first or the device first, whichever is quicker:
 
 Folders keep their structure. Progress shows in a toast at the bottom, which opens into the full list.
 
-**Interrupted transfers resume.** A dropped connection reconnects by itself. If either app restarts, send the same files to the same device again and the transfer picks up where it stopped. Everything already received is checked again first.
+**Interrupted transfers resume.** A dropped connection reconnects by itself and the receiving device doesn't ask again, as long as the connection comes back within five minutes. If it takes longer, or either app restarts, send the same files to the same device again and the transfer picks up where it stopped. Everything already received is checked again first.
 
 **Photos from iPhones.** HEIC photos are converted to JPEG when the receiving device runs Windows or Linux, which can't open HEIC without extra software. The conversion happens on the sending device, keeps the photo's date, location and orientation, and isn't noticeable at the quality used. Turn it off in Settings with **Convert HEIC photos to JPEG**. macOS, iOS and Android receive the original.
 
@@ -47,6 +47,8 @@ Delivery needs Solferry running on the sending device. On Android that means bac
 ## Receiving
 
 When someone sends you files, an offer appears with **Accept**, **Decline** and, for unpaired devices, **Block**. The notification has Accept and Decline too, so you can answer without opening Solferry.
+
+The offer lists the first three files and folders by name, and how many more there are. From a paired device, photos among them come with a small picture, and a single photo shows larger. On Android the notification shows the first picture. Unpaired devices never send pictures, so what you see from them is the names alone.
 
 For a paired device, **Always accept** skips the question from then on. You can change it later in that device's options. The choice is stored only on your device.
 
@@ -76,7 +78,7 @@ On Android, the **Visibility** Quick Settings tile turns it on and off from the 
 
 ## History
 
-The History tab lists finished and failed transfers in both directions. **Clear** empties it. History stays on this device.
+The History tab lists finished and failed transfers in both directions. Transfers still running sit at the top with their progress and a button to cancel them. **Clear** empties the finished ones. History stays on this device.
 
 ## Settings
 

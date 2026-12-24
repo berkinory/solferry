@@ -198,7 +198,11 @@ async fn start(
     pending: &Pending,
     pairing: &PendingPairings,
 ) -> Option<Session> {
-    let options = NodeOptions { data_dir: data_dir.to_owned(), isolated: false };
+    let options = NodeOptions {
+        data_dir: data_dir.to_owned(),
+        isolated: false,
+        thumbnailer: Some(Arc::new(crate::thumbnail::of_path)),
+    };
     let (node, mut offers) = match Node::start(options).await {
         Ok(started) => started,
         Err(error) => {

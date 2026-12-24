@@ -20,7 +20,7 @@ pub async fn spool(data_dir: &Path, name: Option<String>) -> Result<NamedFile> {
             Some(name) => name,
             None => default_name(&file).map_err(|error| storage(&data_dir, error))?,
         };
-        Ok(NamedFile { name, file })
+        Ok(NamedFile { name, file, preview: None })
     })
     .await
     .map_err(|error| Error::Protocol(error.to_string()))?

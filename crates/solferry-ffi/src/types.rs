@@ -187,7 +187,19 @@ pub struct Incoming {
     pub paired: bool,
     pub files: u64,
     pub bytes: u64,
-    pub first_path: String,
+    /// The first files and folders at the top of the offer.
+    pub items: Vec<IncomingItem>,
+    /// How many more files and folders at the top follow `items`.
+    pub more_items: u64,
+}
+
+/// A file or folder in an offer. `preview` is a PNG of at most 256 pixels a side, made by the
+/// core, and comes only from paired devices.
+#[derive(Clone, Debug, uniffi::Record)]
+pub struct IncomingItem {
+    pub name: String,
+    pub is_dir: bool,
+    pub preview: Option<Vec<u8>>,
 }
 
 impl Incoming {
@@ -200,7 +212,16 @@ impl Incoming {
             paired: summary.paired,
             files: summary.files as u64,
             bytes: summary.bytes,
-            first_path: summary.first_path.clone(),
+            items: summary
+                .items
+                .iter()
+                .map(|item| IncomingItem {
+                    name: item.name.clone(),
+                    is_dir: item.is_dir,
+                    preview: item.preview.clone(),
+                })
+                .collect(),
+            more_items: summary.more_items as u64,
         }
     }
 }

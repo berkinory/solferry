@@ -1,3 +1,4 @@
+mod accepted;
 mod confirm;
 mod health;
 mod inbound;
@@ -43,7 +44,7 @@ use crate::history::{History, PastTransfer};
 use crate::queue::Queue;
 use crate::relay::RelayLink;
 use crate::route;
-use crate::transfer::RelayLimit;
+use crate::transfer::{RelayLimit, Thumbnailer};
 use crate::trust::{BlockedDevice, Device, TrustStore};
 use crate::{identity, net};
 
@@ -53,11 +54,24 @@ const MAX_INBOUND: usize = 8;
 /// Unpaired devices get their own small pool, so they can never crowd out your own devices.
 const MAX_STRANGERS: usize = 2;
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct NodeOptions {
     pub data_dir: PathBuf,
     /// Disables relays and every discovery service. Peers must be dialed by explicit address.
     pub isolated: bool,
+    /// Draws previews of files sent by path. Without one, only open files the app hands over
+    /// with a preview show one.
+    pub thumbnailer: Option<Thumbnailer>,
+}
+
+impl fmt::Debug for NodeOptions {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("NodeOptions")
+            .field("data_dir", &self.data_dir)
+            .field("isolated", &self.isolated)
+            .finish_non_exhaustive()
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -80,6 +94,9 @@ pub(crate) struct Shared {
     pub(crate) inbound_slots: Arc<Semaphore>,
     pub(crate) stranger_slots: Arc<Semaphore>,
     pub(crate) active: Mutex<HashMap<TransferId, Connection>>,
+    pub(crate) accepted: Mutex<accepted::Accepted>,
+    /// Sends in progress, woken by [`Node::cancel`] when it has no connection to close.
+    pub(crate) sending: Mutex<HashMap<TransferId, Arc<Notify>>>,
     history: Mutex<History>,
     running: Mutex<HashMap<TransferId, PastTransfer>>,
     pub(crate) heard: Mutex<presence::Heard>,
@@ -89,6 +106,7 @@ pub(crate) struct Shared {
     uses_relays: bool,
     pub(crate) relay_limit: RelayLimit,
     relay_shares: relays::Shares,
+    pub(crate) thumbnailer: Option<Thumbnailer>,
 }
 
 impl fmt::Debug for Shared {
@@ -112,6 +130,14 @@ impl Shared {
 
     pub(crate) fn untrack(&self, id: TransferId) {
         self.active_map().remove(&id);
+    }
+
+    pub(crate) fn accepted(&self) -> MutexGuard<'_, accepted::Accepted> {
+        self.accepted.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    pub(crate) fn sending(&self) -> MutexGuard<'_, HashMap<TransferId, Arc<Notify>>> {
+        self.sending.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     fn active_map(&self) -> MutexGuard<'_, HashMap<TransferId, Connection>> {
@@ -194,7 +220,7 @@ fn known_relays(config: &Config, trust: &TrustStore) -> Result<Vec<RelayLink>> {
 
 impl Node {
     pub async fn start(options: NodeOptions) -> Result<(Self, mpsc::Receiver<IncomingOffer>)> {
-        let NodeOptions { data_dir, isolated } = options;
+        let NodeOptions { data_dir, isolated, thumbnailer } = options;
         identity::prepare_private_dir(&data_dir)?;
         let config = Config::load(&data_dir)?;
         let downloads = config.download_dir.clone();
@@ -222,6 +248,8 @@ impl Node {
             inbound_slots: Arc::new(Semaphore::new(MAX_INBOUND)),
             stranger_slots: Arc::new(Semaphore::new(MAX_STRANGERS)),
             active: Mutex::new(HashMap::new()),
+            accepted: Mutex::default(),
+            sending: Mutex::default(),
             history: Mutex::new(History::load(&data_dir)),
             running: Mutex::new(HashMap::new()),
             heard: Mutex::new(presence::Heard::default()),
@@ -230,6 +258,7 @@ impl Node {
             uses_relays,
             relay_limit,
             relay_shares: relays::Shares::default(),
+            thumbnailer,
         });
         if !isolated {
             probe::answer_probes(shared.clone());
@@ -324,8 +353,15 @@ impl Node {
 
     /// Stops a running transfer. Partial data stays, so sending again resumes it.
     pub fn cancel(&self, id: TransferId) {
+        if let Some(stop) = self.shared.sending().get(&id) {
+            // Stores a permit, so a send between attempts stops at its next wait.
+            stop.notify_one();
+        }
         if let Some(connection) = self.shared.active_map().remove(&id) {
             connection.close(close::CANCELLED.into(), b"cancelled");
+        } else if self.shared.accepted().cancel(id) {
+            // A received transfer waiting for its sender to come back has no connection to close.
+            self.shared.publish(Event::Failed { id, error: Error::Cancelled });
         }
     }
 

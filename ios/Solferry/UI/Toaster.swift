@@ -3,7 +3,7 @@ import SwiftUI
 private let successSeconds = 3.0
 private let failureSeconds = 5.0
 private let pillShape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-private let reconnecting = Color(red: 0.961, green: 0.62, blue: 0.043)
+let reconnecting = Color(red: 0.961, green: 0.62, blue: 0.043)
 private let spring = Animation.spring(response: 0.38, dampingFraction: 0.82)
 
 /// In from above: a little smaller, blurred, and clear by the time it lands.

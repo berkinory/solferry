@@ -52,7 +52,12 @@ pub async fn run(cli: Cli) -> Result<()> {
 }
 
 async fn start(data_dir: PathBuf) -> Result<(Node, mpsc::Receiver<IncomingOffer>)> {
-    Node::start(NodeOptions { data_dir, isolated: false }).await
+    Node::start(NodeOptions {
+        data_dir,
+        isolated: false,
+        thumbnailer: Some(std::sync::Arc::new(solferry_core::thumbnail::of_path)),
+    })
+    .await
 }
 
 /// Resolves on Ctrl-C, or on SIGTERM where there is one, so a run can close its connections

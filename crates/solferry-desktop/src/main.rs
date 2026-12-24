@@ -20,6 +20,7 @@ mod service;
 mod shell;
 mod state;
 mod theme;
+mod thumbnail;
 #[allow(dead_code)]
 mod tokens;
 mod tray;

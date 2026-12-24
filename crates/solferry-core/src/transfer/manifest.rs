@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::UNIX_EPOCH;
 
 use iroh::EndpointId;
-use solferry_proto::Entry;
+use solferry_proto::{Entry, Preview};
 use walkdir::WalkDir;
 
 use super::source::Source;
@@ -15,6 +15,8 @@ pub(crate) struct Manifest {
     pub(crate) id: TransferId,
     pub(crate) entries: Vec<Entry>,
     pub(crate) sources: Vec<Source>,
+    /// Previews the app handed over with open files, by entry index.
+    pub(crate) previews: Vec<Preview>,
 }
 
 impl Manifest {
@@ -30,7 +32,7 @@ impl Manifest {
         let id = transfer_id(sender, items.iter().map(|(entry, _)| entry));
         let (entries, sources) =
             items.into_iter().map(|(entry, path)| (entry, Source::Path(path))).unzip();
-        Ok(Self { id, entries, sources })
+        Ok(Self { id, entries, sources, previews: Vec::new() })
     }
 
     /// Where the first file is read from, unless it came open from an app.
@@ -44,16 +46,19 @@ impl Manifest {
 }
 
 /// A file someone handed over already open, as a phone's share sheet does: `name` is what the
-/// receiver sees.
+/// receiver sees, and `preview` a JPEG of it for paired devices, at most 256 pixels a side and
+/// 32 KiB.
 #[derive(Debug)]
 pub struct NamedFile {
     pub name: String,
     pub file: std::fs::File,
+    pub preview: Option<Vec<u8>>,
 }
 
 impl Manifest {
     pub(crate) fn named(files: Vec<NamedFile>, sender: EndpointId) -> Result<Self> {
         let mut items = Vec::with_capacity(files.len());
+        let mut previews = Vec::new();
         for file in files {
             let label = PathBuf::from(&file.name);
             let metadata = file
@@ -70,6 +75,9 @@ impl Manifest {
                 modified_ms: modified_ms(&metadata),
                 is_dir: false,
             };
+            if let (Some(jpeg), Ok(index)) = (file.preview, u32::try_from(items.len())) {
+                previews.push(Preview { index, jpeg });
+            }
             items.push((entry, Source::Open { name: label, file: Arc::new(file.file) }));
         }
         if items.is_empty() {
@@ -77,7 +85,7 @@ impl Manifest {
         }
         let id = transfer_id(sender, items.iter().map(|(entry, _)| entry));
         let (entries, sources) = items.into_iter().unzip();
-        Ok(Self { id, entries, sources })
+        Ok(Self { id, entries, sources, previews })
     }
 }
 
@@ -121,7 +129,10 @@ fn collect(root: &Path, items: &mut Vec<(Entry, PathBuf)>) -> Result<()> {
     Ok(())
 }
 
-fn transfer_id<'a>(sender: EndpointId, entries: impl Iterator<Item = &'a Entry>) -> TransferId {
+pub(crate) fn transfer_id<'a>(
+    sender: EndpointId,
+    entries: impl Iterator<Item = &'a Entry>,
+) -> TransferId {
     let mut hasher = blake3::Hasher::new();
     hasher.update(sender.as_bytes());
     for entry in entries {

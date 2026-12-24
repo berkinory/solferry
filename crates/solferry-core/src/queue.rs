@@ -28,6 +28,35 @@ pub enum QueuedFiles {
 pub struct SharedSource {
     pub name: String,
     pub reference: String,
+    /// A JPEG of the file for paired devices, taken when it was queued, as for `NamedFile`.
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "base64")]
+    pub preview: Option<Vec<u8>>,
+}
+
+/// Keeps previews in the queue file as base64 rather than a list of numbers.
+mod base64 {
+    use data_encoding::BASE64;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    // serde's `with` hands over the field itself, so the signature has to take `&Option`.
+    #[allow(clippy::ref_option)]
+    pub fn serialize<S: Serializer>(
+        bytes: &Option<Vec<u8>>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        match bytes {
+            Some(bytes) => serializer.serialize_some(&BASE64.encode(bytes)),
+            None => serializer.serialize_none(),
+        }
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Option<Vec<u8>>, D::Error> {
+        let text = Option::<String>::deserialize(deserializer)?;
+        text.map(|text| BASE64.decode(text.as_bytes()).map_err(serde::de::Error::custom))
+            .transpose()
+    }
 }
 
 /// A send to a paired device that wasn't there, delivered once it is.

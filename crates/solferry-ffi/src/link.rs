@@ -14,7 +14,7 @@ impl Solferry {
             .into_iter()
             .filter_map(|shared| {
                 let file = adopt(shared.fd)?;
-                Some(LinkFile::Named(NamedFile { file, name: shared.name }))
+                Some(LinkFile::Named(NamedFile { file, name: shared.name, preview: None }))
             })
             .collect();
         self.start_link(false, move |node| async move { node.share_link(files).await });

@@ -23,6 +23,7 @@ sender                                receiver
 
 - `Hello.version` must match. A mismatch closes the connection with code 2.
 - `Offer.transfer_id` is the BLAKE3 hash of the sender id and each entry's path, size and modified time.
+- `Offer.previews` holds JPEGs of up to three of the first top-level files, at most 256 pixels a side and 32 KiB each, by entry index. Senders attach them only for paired devices, and receivers ignore them from anyone else. A receiver decodes them in Rust within those limits and encodes them again as PNG before any platform decoder sees them, and drops any that fail. They are not part of the transfer id.
 - Each file is split into segments derived from its size alone: at most 16, each at least 8 MiB and a whole number of MiB. An empty file has one empty segment and a directory has none.
 - `OfferReply.offsets` lists the bytes the receiver already holds for every segment of every entry, in offer order.
 - A segment stream carries `FileStart` with the file index, segment number and the absolute offset past what the receiver holds, then the bytes to the end of the segment, then the BLAKE3 hash of the complete segment.
