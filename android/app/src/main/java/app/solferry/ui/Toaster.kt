@@ -85,7 +85,7 @@ private const val ERROR_STAYS_MS = 5000L
 private const val EXIT_MS = 220L
 
 private val PillShape = RoundedCornerShape(20.dp)
-private val RECONNECTING = Color(0xFFF59E0B)
+internal val RECONNECTING = Color(0xFFF59E0B)
 private val enter: EnterTransition =
     slideInVertically(spring(dampingRatio = 0.82f, stiffness = 340f)) { -it / 3 } + fadeIn() + scaleIn(initialScale = 0.96f)
 private val exit: ExitTransition =

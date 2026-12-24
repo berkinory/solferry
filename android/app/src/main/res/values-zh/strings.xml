@@ -52,6 +52,7 @@
     <string name="browser_body">你网络中的浏览器可以向你发送文件或文本。</string>
 
     <!-- Incoming offers and text -->
+    <string name="offer_more">还有 %d 项</string>
     <string name="offer_title">文件传输请求</string>
     <string name="offer_wants_to_send">%1$s 想向你发送文件</string>
     <plurals name="offer_files">

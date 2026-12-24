@@ -52,6 +52,7 @@
     <string name="browser_body">Ağındaki bir tarayıcı sana dosya ya da metin gönderebilir.</string>
 
     <!-- Incoming offers and text -->
+    <string name="offer_more">ve %d tane daha</string>
     <string name="offer_title">Gelen dosyalar</string>
     <string name="offer_wants_to_send">%1$s dosya göndermek istiyor</string>
     <plurals name="offer_files">
