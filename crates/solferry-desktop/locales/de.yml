@@ -131,6 +131,7 @@ offers:
   files:
     one: "1 Datei"
     other: "%{count} Dateien"
+  more: "und %{count} weitere"
   wants_to_send: "%{name} möchte dir Dateien senden"
   accept: "Annehmen"
   always: "Immer annehmen"

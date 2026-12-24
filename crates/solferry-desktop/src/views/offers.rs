@@ -1,5 +1,7 @@
+use gpui_kit::component::ActiveTheme;
 use gpui_kit::{
-    AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, div, px,
+    AnyElement, Context, Div, IntoElement, ObjectFit, ParentElement, SharedString, Styled,
+    StyledImage, div, img, px,
 };
 use rust_i18n::t;
 
@@ -7,13 +9,13 @@ use super::button::Button;
 use super::dialog::Dialog;
 use super::main_view::MainView;
 use super::ui;
-use crate::assets::Glyph;
+use crate::assets::{Glyph, file_glyph, icon};
 use crate::format;
 use crate::service::Command;
 use crate::shell;
-use crate::state::Offer;
+use crate::state::{Offer, Picture};
 use crate::theme::{color, palette};
-use crate::tokens::SPACE_XS;
+use crate::tokens::{RADIUS_FLOOR, SPACE_SM, SPACE_XS};
 
 /// A card asking for a decision, marked by a primary frame and icon.
 fn ask(glyph: Glyph, title: &str, cx: &mut Context<MainView>) -> Div {
@@ -26,6 +28,77 @@ fn actions() -> Div {
     div().flex().gap(px(SPACE_XS)).pt(px(SPACE_XS))
 }
 
+/// A single picture is drawn in its own shape at this height, within these widths.
+const PICTURE_HEIGHT: f32 = 64.;
+const PICTURE_ASPECT: (f32, f32) = (3. / 4., 16. / 9.);
+const THUMB_SIZE: f32 = 31.;
+
+/// What's coming: a row per file or folder with its picture or icon, and how many more there are.
+/// A lone picture gets a larger preview in its own shape.
+fn contents(offer: &Offer, cx: &Context<MainView>) -> Div {
+    let summary = &offer.summary;
+    if let ([item], [Some(picture)]) = (&summary.items[..], &offer.previews[..])
+        && summary.more_items == 0
+    {
+        let width = PICTURE_HEIGHT * picture.aspect.clamp(PICTURE_ASPECT.0, PICTURE_ASPECT.1);
+        return row(
+            img(picture.image.clone())
+                .flex_none()
+                .w(px(width))
+                .h(px(PICTURE_HEIGHT))
+                .rounded(px(RADIUS_FLOOR))
+                .object_fit(ObjectFit::Cover)
+                .into_any_element(),
+            &item.name,
+        );
+    }
+    let more = (summary.more_items > 0).then(|| {
+        ui::muted(t!("offers.more", count = summary.more_items), cx).pl(px(THUMB_SIZE + SPACE_SM))
+    });
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(SPACE_XS))
+        .children(summary.items.iter().zip(&offer.previews).map(|(item, picture)| {
+            row(thumb(item.is_dir, &item.name, picture.as_ref(), cx), &item.name)
+        }))
+        .children(more)
+}
+
+fn row(picture: AnyElement, name: &str) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(SPACE_SM))
+        .child(picture)
+        .child(ui::text(name.to_owned()).flex_1().min_w_0().truncate())
+}
+
+fn thumb(
+    is_dir: bool,
+    name: &str,
+    picture: Option<&Picture>,
+    cx: &Context<MainView>,
+) -> AnyElement {
+    if let Some(picture) = picture {
+        return img(picture.image.clone())
+            .flex_none()
+            .size(px(THUMB_SIZE))
+            .rounded(px(RADIUS_FLOOR))
+            .object_fit(ObjectFit::Cover)
+            .into_any_element();
+    }
+    let glyph = if is_dir { Glyph::Folder } else { file_glyph(name) };
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(px(THUMB_SIZE))
+        .child(icon(glyph, 18.).text_color(cx.theme().muted_foreground))
+        .into_any_element()
+}
+
 pub fn card(offer: &Offer, cx: &mut Context<MainView>) -> AnyElement {
     let summary = &offer.summary;
     let key = offer.key;
@@ -33,9 +106,8 @@ pub fn card(offer: &Offer, cx: &mut Context<MainView>) -> AnyElement {
         1 => t!("offers.files.one"),
         count => t!("offers.files.other", count = count),
     };
-    let weight = format!("{files}, {}", format::bytes(summary.bytes));
-    let detail = weight;
-    let first = (summary.files == 1).then(|| ui::muted(summary.first_path.clone(), cx).truncate());
+    let detail = format!("{files}, {}", format::bytes(summary.bytes));
+    let contents = contents(offer, cx);
     let name = summary.peer_name.clone();
     let block = (!summary.paired).then(|| {
         Button::new(SharedString::from(format!("block-{key}")))
@@ -78,7 +150,7 @@ pub fn card(offer: &Offer, cx: &mut Context<MainView>) -> AnyElement {
                                 .child(ui::caption(detail, cx)),
                         ),
                 )
-                .children(first)
+                .child(contents)
                 .child(
                     actions()
                         .child(

@@ -1,7 +1,10 @@
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
+use std::io::Cursor;
 use std::path::PathBuf;
+use std::sync::Arc;
 
+use gpui_kit::{Image, ImageFormat};
 use iroh::EndpointId;
 use rust_i18n::t;
 use solferry_core::{
@@ -77,6 +80,36 @@ pub struct Toast {
 pub struct Offer {
     pub key: u64,
     pub summary: OfferSummary,
+    /// The pictures of `summary.items`, decoded once rather than on every frame.
+    pub previews: Vec<Option<Picture>>,
+}
+
+#[derive(Clone)]
+pub struct Picture {
+    pub image: Arc<Image>,
+    /// Width over height, so the picture can be drawn in its own shape.
+    pub aspect: f32,
+}
+
+impl Offer {
+    fn new(key: u64, summary: OfferSummary) -> Self {
+        let previews = summary
+            .items
+            .iter()
+            .map(|item| {
+                let png = item.preview.clone()?;
+                let (width, height) =
+                    image::ImageReader::with_format(Cursor::new(&png), image::ImageFormat::Png)
+                        .into_dimensions()
+                        .ok()?;
+                #[allow(clippy::cast_precision_loss)]
+                let aspect = width as f32 / height.max(1) as f32;
+                let image = Arc::new(Image::from_bytes(ImageFormat::Png, png));
+                Some(Picture { image, aspect })
+            })
+            .collect();
+        Self { key, summary, previews }
+    }
 }
 
 #[derive(Clone)]
@@ -188,7 +221,7 @@ impl AppState {
             Update::Queued { name } => {
                 self.toast(Tone::Success, t!("toast.queued", name = name), None);
             }
-            Update::Offer { key, summary } => self.offers.push(Offer { key, summary }),
+            Update::Offer { key, summary } => self.offers.push(Offer::new(key, summary)),
             Update::OfferGone(key) => self.offers.retain(|offer| offer.key != key),
             Update::PairingGone(key) => {
                 self.pairing_prompts.retain(|prompt| prompt.key != key);
