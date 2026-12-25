@@ -45,6 +45,8 @@ glyphs! {
     Cursor => "cursor",
     Delete => "delete",
     Devices => "devices",
+    Disc => "disc",
+    Dot => "dot",
     Download => "download",
     External => "external",
     FanCard => "fan-card",

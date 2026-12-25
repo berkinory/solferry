@@ -20,11 +20,11 @@ use crate::tokens::{SPACE_SM, SPACE_XS};
 const PREVIEW_LINES: usize = 4;
 const TEXT_HEIGHT: f32 = 134.0;
 
-pub fn render(state: &AppState, cx: &mut Context<MainView>) -> Option<AnyElement> {
+pub fn render(state: &AppState, cx: &Context<MainView>) -> Option<AnyElement> {
     state.text.as_ref().map(|shared| card(shared, cx))
 }
 
-fn card(shared: &SharedText, cx: &mut Context<MainView>) -> AnyElement {
+fn card(shared: &SharedText, cx: &Context<MainView>) -> AnyElement {
     let key = shared.key;
     let text = shared.text.clone();
     let dismiss = Button::new(SharedString::from(format!("text-dismiss-{key}")))

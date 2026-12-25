@@ -18,7 +18,7 @@ use crate::theme::{color, palette};
 use crate::tokens::{RADIUS_FLOOR, SPACE_SM, SPACE_XS};
 
 /// A card asking for a decision, marked by a primary frame and icon.
-fn ask(glyph: Glyph, title: &str, cx: &mut Context<MainView>) -> Div {
+fn ask(glyph: Glyph, title: &str, cx: &Context<MainView>) -> Div {
     let primary = color(palette(cx).primary);
     ui::titled(ui::header(glyph, title.to_owned(), primary, cx), None, cx)
         .border_color(primary.opacity(0.55))
@@ -99,7 +99,7 @@ fn thumb(
         .into_any_element()
 }
 
-pub fn card(offer: &Offer, cx: &mut Context<MainView>) -> AnyElement {
+pub fn card(offer: &Offer, cx: &Context<MainView>) -> AnyElement {
     let summary = &offer.summary;
     let key = offer.key;
     let files = match summary.files {

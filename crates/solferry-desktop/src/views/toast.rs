@@ -153,7 +153,7 @@ fn row(close: bool) -> Div {
     }))
 }
 
-fn running_row(transfer: &Transfer, wide: bool, budget: usize, cx: &mut Context<MainView>) -> Div {
+fn running_row(transfer: &Transfer, wide: bool, budget: usize, cx: &Context<MainView>) -> Div {
     let id = transfer.id;
     let waiting = matches!(transfer.phase, Phase::Reconnecting);
     let pending = matches!(transfer.phase, Phase::Waiting);
@@ -176,7 +176,7 @@ fn running_row(transfer: &Transfer, wide: bool, budget: usize, cx: &mut Context<
         )
 }
 
-fn ended_row(transfer: &Transfer, budget: usize, cx: &mut Context<MainView>) -> Div {
+fn ended_row(transfer: &Transfer, budget: usize, cx: &Context<MainView>) -> Div {
     let id = transfer.id;
     let (tone, title) = transfer.outcome();
     let received = tone == Tone::Success && transfer.direction == Direction::Receiving;
@@ -200,7 +200,7 @@ fn ended_row(transfer: &Transfer, budget: usize, cx: &mut Context<MainView>) -> 
         }))
 }
 
-fn many_row(running: &[&Transfer], open: bool, cx: &mut Context<MainView>) -> AnyElement {
+fn many_row(running: &[&Transfer], open: bool, cx: &Context<MainView>) -> AnyElement {
     let fraction = share(running);
     let key = SharedString::from(format!("pill-many-{}", running.len()));
     row(false)
@@ -230,7 +230,7 @@ fn pill(
     state: &AppState,
     view: &MainView,
     width: f32,
-    cx: &mut Context<MainView>,
+    cx: &Context<MainView>,
 ) -> Option<AnyElement> {
     let budget = limit(WIDTH.min(width - 2. * CONTROLS) - CHROME);
     let running: Vec<_> = state.transfers.iter().filter(|item| item.running()).collect();
@@ -276,7 +276,7 @@ fn pill(
 }
 
 /// Stays until the app can network again, and opens to say why.
-fn fatal_row(error: &Error, open: bool, cx: &mut Context<MainView>) -> AnyElement {
+fn fatal_row(error: &Error, open: bool, cx: &Context<MainView>) -> AnyElement {
     let explanation = explain(error);
     let head = row(false)
         .id("fatal")
@@ -312,7 +312,7 @@ fn fatal_row(error: &Error, open: bool, cx: &mut Context<MainView>) -> AnyElemen
         .into_any_element()
 }
 
-fn toast_row(toast: &Toast, cx: &mut Context<MainView>) -> AnyElement {
+fn toast_row(toast: &Toast, cx: &Context<MainView>) -> AnyElement {
     let key = toast.key;
     let leaving = toast.leaving;
     let failed = toast.tone == Tone::Error;
@@ -366,9 +366,9 @@ fn toast_row(toast: &Toast, cx: &mut Context<MainView>) -> AnyElement {
 }
 
 /// One pill for what is moving over the brand, and short messages underneath it.
-pub fn render(view: &MainView, width: f32, cx: &mut Context<MainView>) -> Option<AnyElement> {
-    let state = view.state.read(cx).clone();
-    let pill = pill(&state, view, width, cx);
+pub fn render(view: &MainView, width: f32, cx: &Context<MainView>) -> Option<AnyElement> {
+    let state = view.state.read(cx);
+    let pill = pill(state, view, width, cx);
     let fatal = state.fatal.as_ref().map(|error| fatal_row(error, view.fatal_open, cx));
     if fatal.is_none() && pill.is_none() && state.toasts.is_empty() {
         return None;
