@@ -31,11 +31,10 @@ fn answer() -> (impl Fn(Status) + 'static, oneshot::Receiver<Status>) {
 }
 
 pub fn notifications() -> oneshot::Receiver<Status> {
-    let (send, receiver) = answer();
     let Some(center) = center() else {
-        send(Status::Unknown);
-        return receiver;
+        return super::ready(Status::Unknown);
     };
+    let (send, receiver) = answer();
     let handler = RcBlock::new(move |settings: NonNull<UNNotificationSettings>| {
         #[allow(unsafe_code)]
         // SAFETY: the system passes settings that live for the length of this call.
@@ -51,11 +50,10 @@ pub fn notifications() -> oneshot::Receiver<Status> {
 }
 
 pub fn ask_notifications() -> oneshot::Receiver<Status> {
-    let (send, receiver) = answer();
     let Some(center) = center() else {
-        send(Status::Unknown);
-        return receiver;
+        return super::ready(Status::Unknown);
     };
+    let (send, receiver) = answer();
     let handler = RcBlock::new(move |granted: Bool, _: *mut NSError| {
         send(if granted.as_bool() { Status::Allowed } else { Status::Off });
     });
