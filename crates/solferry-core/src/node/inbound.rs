@@ -165,7 +165,7 @@ async fn serve(shared: &Arc<Shared>, connection: &Connection) -> Result<()> {
         bytes,
         platform: crate::Platform::parse(&hello.platform),
     });
-    shared.track(id, connection);
+    let tracked = shared.track(id, connection);
     let meter = Arc::new(Meter::start(id, resumed, bytes, shared.events.clone()));
     let plan = Plan {
         destination: destination.clone(),
@@ -180,7 +180,7 @@ async fn serve(shared: &Arc<Shared>, connection: &Connection) -> Result<()> {
         () = route::report_changes(connection, id, route, &shared.events) => unreachable!(),
     }
     .map_err(|error| remote_failure(connection, error));
-    shared.untrack(id);
+    drop(tracked);
     settle(shared, id, key, destination, result);
     Ok(())
 }

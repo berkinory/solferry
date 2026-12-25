@@ -117,8 +117,10 @@ impl fmt::Debug for Shared {
 }
 
 impl Shared {
-    pub(crate) fn track(&self, id: TransferId, connection: &Connection) {
+    /// Lets [`Node::cancel`] close `connection` for as long as the returned guard lives.
+    pub(crate) fn track(&self, id: TransferId, connection: &Connection) -> Tracked<'_> {
         self.active_map().insert(id, connection.clone());
+        Tracked { shared: self, id, connection: connection.stable_id() }
     }
 
     fn pair_listener(&self) -> MutexGuard<'_, Option<mpsc::Sender<PairingRequest>>> {
@@ -127,10 +129,6 @@ impl Shared {
 
     pub(crate) fn has_invites(&self) -> bool {
         !self.invites.lock().unwrap_or_else(std::sync::PoisonError::into_inner).is_empty()
-    }
-
-    pub(crate) fn untrack(&self, id: TransferId) {
-        self.active_map().remove(&id);
     }
 
     pub(crate) fn accepted(&self) -> MutexGuard<'_, accepted::Accepted> {
@@ -205,6 +203,25 @@ impl Shared {
 
     pub(crate) fn trust(&self) -> MutexGuard<'_, TrustStore> {
         self.trust.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+}
+
+/// Forgets a transfer's connection when the transfer ends or is dropped midway. A connection kept
+/// after that stays open, and the next send to the device goes to the address it last used, even
+/// if the device has come back on another one.
+pub(crate) struct Tracked<'a> {
+    shared: &'a Shared,
+    id: TransferId,
+    connection: usize,
+}
+
+impl Drop for Tracked<'_> {
+    fn drop(&mut self) {
+        let mut active = self.shared.active_map();
+        // The same files sent again at once share an id; leave the newer connection alone.
+        if active.get(&self.id).is_some_and(|held| held.stable_id() == self.connection) {
+            active.remove(&self.id);
+        }
     }
 }
 
