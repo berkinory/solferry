@@ -98,6 +98,15 @@ missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 module_name_repetitions = "allow"
 
+# Backtraces keep file and line in our own code. Full debug info for some 700 dependencies more than
+# doubles the target directory and the linker's memory. To step through in a debugger, build with
+# `--config profile.dev.debug=true`.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 # For local optimized builds, which nothing publishes: a rebuild recompiles only what changed.
 [profile.release]
 codegen-units = 16
