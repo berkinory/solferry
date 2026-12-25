@@ -17,7 +17,7 @@ use crate::state::AppState;
 use crate::theme;
 use crate::tokens::SPACE_XS;
 
-fn chosen(state: &AppState) -> Appearance {
+pub(super) fn chosen(state: &AppState) -> Appearance {
     state.config.as_ref().map_or(Appearance::System, |config| config.appearance)
 }
 

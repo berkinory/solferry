@@ -7,6 +7,7 @@ from gi.repository import Gio, GLib
 bus = Gio.bus_get_sync(Gio.BusType.SESSION)
 def call(name, path, iface, method, args=None, rt=None):
     return bus.call_sync(name, path, iface, method, args, rt, Gio.DBusCallFlags.NONE, 15000).unpack()
+N, I = "org.gnome.Mutter.RemoteDesktop", "org.gnome.Mutter.RemoteDesktop.Session"
 def windows():
     js = "JSON.stringify(global.get_window_actors().map(a=>{const w=a.meta_window;const r=w.get_frame_rect();return {t:w.get_title(),c:w.get_wm_class(),x:r.x,y:r.y,w:r.width,h:r.height}}))"
     ok, out = call("org.gnome.Shell", "/org/gnome/Shell", "org.gnome.Shell", "Eval", GLib.Variant("(s)", (js,)))
@@ -14,25 +15,20 @@ def windows():
 def shot(path):
     return call("org.gnome.Shell", "/org/gnome/Shell/Screenshot", "org.gnome.Shell.Screenshot", "Screenshot", GLib.Variant("(bbs)", (False, False, path)))
 def drag(src, dst):
-    sp = call("org.gnome.Mutter.RemoteDesktop", "/org/gnome/Mutter/RemoteDesktop", "org.gnome.Mutter.RemoteDesktop", "CreateSession")[0]
-    I = "org.gnome.Mutter.RemoteDesktop.Session"; N = "org.gnome.Mutter.RemoteDesktop"
-    call(N, sp, I, "Start")
+    sp = session()
     rel = lambda dx, dy: call(N, sp, I, "NotifyPointerMotionRelative", GLib.Variant("(dd)", (dx, dy)))
     btn = lambda down: call(N, sp, I, "NotifyPointerButton", GLib.Variant("(ib)", (272, down)))
-    def pos():
-        ok, out = call("org.gnome.Shell", "/org/gnome/Shell", "org.gnome.Shell", "Eval", GLib.Variant("(s)", ("JSON.stringify(global.get_pointer())",)))
-        return json.loads(json.loads(out))[:2]
     def goto(t, tries=40):
         for _ in range(tries):
-            x, y = pos(); dx, dy = t[0] - x, t[1] - y
+            x, y = pointer(); dx, dy = t[0] - x, t[1] - y
             if abs(dx) < 3 and abs(dy) < 3:
                 return True
             rel(dx * .7, dy * .7); time.sleep(.03)
         return False
-    print("at-src", goto(src), pos()); time.sleep(.4); btn(True); time.sleep(.3)
+    print("at-src", goto(src), pointer()); time.sleep(.4); btn(True); time.sleep(.3)
     mid = ((src[0] + dst[0]) // 2, (src[1] + dst[1]) // 2)
-    print("mid", goto(mid), pos()); time.sleep(.2)
-    print("at-dst", goto(dst), pos()); time.sleep(.8); btn(False); time.sleep(.8)
+    print("mid", goto(mid), pointer()); time.sleep(.2)
+    print("at-dst", goto(dst), pointer()); time.sleep(.8); btn(False); time.sleep(.8)
     call(N, sp, I, "Stop")
 def session():
     path = call("org.gnome.Mutter.RemoteDesktop", "/org/gnome/Mutter/RemoteDesktop", "org.gnome.Mutter.RemoteDesktop", "CreateSession")[0]
@@ -45,7 +41,6 @@ def pointer():
 
 def click(x, y):
     hide_overview()
-    N, I = "org.gnome.Mutter.RemoteDesktop", "org.gnome.Mutter.RemoteDesktop.Session"
     path = session()
     for _ in range(50):
         px, py = pointer()
@@ -64,7 +59,6 @@ def click(x, y):
     call(N, path, I, "Stop")
 
 def type_text(text):
-    N, I = "org.gnome.Mutter.RemoteDesktop", "org.gnome.Mutter.RemoteDesktop.Session"
     path = session()
     time.sleep(.8)
     for char in text:

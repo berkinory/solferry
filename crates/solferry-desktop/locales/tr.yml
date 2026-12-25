@@ -231,7 +231,6 @@ relays:
     title: "Relay hız sınırı"
     hint: "Yalnızca dosyalar Relay sunucusundan geçerken uygulanır. Doğrudan bağlantılar hiç sınırlanmaz."
     none: "Sınırsız"
-    speed: "%{amount} MB/sn"
 updates:
   title: "Güncellemeler"
   check: "Şimdi kontrol et"

@@ -20,7 +20,6 @@ MARK = OUT.parent / "mark.svg"
 ICONS = {
     "add": "Add01Icon",
     "alert": "Alert02Icon",
-    "arrow-left": "ArrowLeft01Icon",
     "blocked": "UnavailableIcon",
     "appearance": "Moon02Icon",
     "cancel": "Cancel01Icon",
@@ -43,7 +42,6 @@ ICONS = {
     "key": "Key01Icon",
     "language": "GlobalIcon",
     "link": "Link01Icon",
-    "loading": "Loading03Icon",
     "more": "MoreHorizontalIcon",
     "nearby": "HotspotIcon",
     "notification": "Notification01Icon",
@@ -52,7 +50,6 @@ ICONS = {
     "send": "ArrowUp02Icon",
     "settings": "Settings02Icon",
     "shield": "Shield01Icon",
-    "transfers": "ArrowDataTransferHorizontalIcon",
     "upload": "Upload01Icon",
     "view": "ViewIcon",
     "type-archive": "Zip02Icon",
@@ -133,8 +130,7 @@ def android_vector(svg):
         if stroke and stroke != "none":
             parts.append('android:strokeColor="#FF000000"')
             parts.append(f'android:strokeWidth="{element.get("stroke-width", "1")}"')
-            caps = {"round": "round", "square": "square"}
-            if element.get("stroke-linecap") in caps:
+            if element.get("stroke-linecap") in ("round", "square"):
                 parts.append(f'android:strokeLineCap="{element.get("stroke-linecap")}"')
             if element.get("stroke-linejoin") in ("round", "bevel"):
                 parts.append(f'android:strokeLineJoin="{element.get("stroke-linejoin")}"')

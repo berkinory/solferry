@@ -24,13 +24,7 @@ pub fn frame(cx: &App) -> Div {
         .border_1()
         .border_color(cx.theme().border)
         .bg(cx.theme().background)
-        .shadow(vec![BoxShadow {
-            color: black().opacity(0.06),
-            offset: point(px(0.), px(1.)),
-            blur_radius: px(2.),
-            spread_radius: px(0.),
-            inset: false,
-        }])
+        .shadow(vec![shadow(black().opacity(0.06), 1., 2., 0., false)])
 }
 
 pub fn shadow(tone: Hsla, y: f32, blur: f32, spread: f32, inset: bool) -> BoxShadow {
@@ -128,7 +122,6 @@ pub fn tinted_tile(glyph: Glyph, fill: Hsla, tone: Hsla) -> Div {
         .child(icon(glyph, 17.).text_color(tone))
 }
 
-/// A device's tile: its platform logo in the color its key gives it.
 /// A device's tile: filled with its platform's color while it is there, flat gray while it isn't.
 pub fn device_tile(platform: Option<Platform>, online: bool, cx: &App) -> Div {
     let glyph = platform_glyph(platform);

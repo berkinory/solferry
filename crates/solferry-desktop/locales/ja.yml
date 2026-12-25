@@ -231,7 +231,6 @@ relays:
     title: "Relay の速度制限"
     hint: "ファイルが Relay を経由するときだけ適用されます。直接接続は制限されません。"
     none: "制限なし"
-    speed: "%{amount} MB/s"
 updates:
   title: "アップデート"
   check: "今すぐ確認"

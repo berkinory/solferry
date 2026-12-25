@@ -142,7 +142,7 @@ def restart_relay_x(binary, workdir, tokens):
 def configure(data_dir, name, relays):
     data_dir.mkdir(parents=True, exist_ok=True)
     settings = {"name": name, "relays": relays}
-    if relays:
+    if (data_dir.parent / "ca.pem").exists():
         settings["relay_ca_file"] = str(data_dir.parent / "ca.pem")
     (data_dir / "config.json").write_text(json.dumps(settings))
 

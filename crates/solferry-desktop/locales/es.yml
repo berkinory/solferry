@@ -231,7 +231,6 @@ relays:
     title: "Límite de velocidad del Relay"
     hint: "Solo se aplica mientras los archivos pasan por el Relay. Las conexiones directas nunca se limitan."
     none: "Sin límite"
-    speed: "%{amount} MB/s"
 updates:
   title: "Actualizaciones"
   check: "Buscar ahora"

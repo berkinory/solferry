@@ -8,7 +8,6 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.spring
@@ -177,25 +176,14 @@ private fun RunningRow(transfer: Transfer, engine: Engine, wide: Boolean = false
     }
 }
 
-private sealed interface PillFace {
-    data class One(val id: String) : PillFace
-    data class Many(val count: Int) : PillFace
-    data class Ended(val id: String) : PillFace
-}
-
 @Composable
 private fun Pill(transfers: List<Transfer>, engine: Engine) {
     val ground = LocalPalette.current.page
     val running = transfers.filter { it.running }
     var open by remember { mutableStateOf(false) }
-    val face = when {
-        running.size > 1 -> PillFace.Many(running.size)
-        running.size == 1 -> PillFace.One(running[0].id)
-        else -> PillFace.Ended(transfers.first().id)
-    }
-    if (face is PillFace.Ended) {
+    if (running.isEmpty()) {
         val ended = transfers.first()
-        LaunchedEffect(face) {
+        LaunchedEffect(ended.id) {
             delay(if (ended.problem == null) SUCCESS_STAYS_MS else ERROR_STAYS_MS)
             engine.clear(ended.id)
         }
@@ -203,16 +191,16 @@ private fun Pill(transfers: List<Transfer>, engine: Engine) {
     Shell(Modifier.shaking(transfers.firstOrNull()?.takeIf { it.phase == Phase.Failed }?.id)) {
         val spread = open && running.size > 1
         Column(if (spread) Modifier.width(320.dp) else Modifier.width(IntrinsicSize.Max)) {
-            when (face) {
-                is PillFace.One -> running.firstOrNull()?.let { RunningRow(it, engine) }
-                is PillFace.Many -> PillRow({ open = !open }, closes = false, wide = spread) {
+            when {
+                running.size == 1 -> RunningRow(running[0], engine)
+                running.size > 1 -> PillRow({ open = !open }, closes = false, wide = spread) {
                     val fraction = running.sumOf { it.transferred }.toFloat() / running.sumOf { it.total }.coerceAtLeast(1)
                     Ring(fraction, ground)
                     Label(pluralStringResource(R.plurals.transfer_count, running.size, running.size), spread)
                     Percent(fraction)
                     Glyph(if (open) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down, ground.copy(alpha = 0.76f), 15)
                 }
-                is PillFace.Ended -> transfers.firstOrNull()?.let {
+                else -> transfers.first().let {
                     val (tone, title) = it.outcome(LocalResources.current)
                     PillRow(closes = false) {
                         Badge(tone)

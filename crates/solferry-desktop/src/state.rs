@@ -60,13 +60,13 @@ pub enum Tone {
     Error,
 }
 
-/// A short message under the transfer pill, gone after a few seconds.
 #[derive(Clone)]
 pub enum Action {
     Retry(FailedSend),
     Restart,
 }
 
+/// A short message under the transfer pill, gone after a few seconds.
 #[derive(Clone)]
 pub struct Toast {
     pub key: u64,
@@ -431,11 +431,7 @@ impl Transfer {
         self.phase = Phase::Active;
     }
 
-    #[expect(clippy::cast_possible_truncation, reason = "a progress ratio fits in f32")]
     pub fn fraction(&self) -> f32 {
-        if self.total == 0 {
-            return 1.0;
-        }
-        (format::precise(self.transferred) / format::precise(self.total)) as f32
+        share(&[self])
     }
 }

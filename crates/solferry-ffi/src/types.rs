@@ -74,16 +74,11 @@ impl From<&Device> for PairedDevice {
 pub struct Nearby {
     pub identity: Identity,
     pub name: Option<String>,
-    pub overlay: bool,
 }
 
 impl From<&NearbyDevice> for Nearby {
     fn from(device: &NearbyDevice) -> Self {
-        Self {
-            identity: identity(&device.addr.id, device.platform),
-            name: device.name.clone(),
-            overlay: device.overlay,
-        }
+        Self { identity: identity(&device.addr.id, device.platform), name: device.name.clone() }
     }
 }
 
@@ -100,7 +95,6 @@ pub struct HistoryEntry {
     pub name: String,
     pub label: String,
     pub sending: bool,
-    pub files: u64,
     pub bytes: u64,
     pub finished_ms: u64,
     pub completed: bool,
@@ -116,7 +110,6 @@ impl From<&PastTransfer> for HistoryEntry {
             name: past.peer_name.clone(),
             label: past.label.clone(),
             sending: past.direction == Direction::Sending,
-            files: past.files as u64,
             bytes: past.bytes,
             finished_ms: past.finished_ms,
             completed: past.completed,

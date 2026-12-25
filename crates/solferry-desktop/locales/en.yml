@@ -231,7 +231,6 @@ relays:
     title: "Relay speed limit"
     hint: "Only applies while files go through the relay. Direct connections are never limited."
     none: "No limit"
-    speed: "%{amount} MB/s"
 updates:
   title: "Updates"
   check: "Check now"

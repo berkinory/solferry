@@ -4,9 +4,7 @@ use std::time::Duration;
 
 use iroh::endpoint::{Connection, ConnectionError, RecvStream, SendStream};
 use rust_i18n::t;
-use solferry_proto::{
-    Entry, HASH_LEN, Hello, Offer, PROTOCOL_VERSION, close, read_small_frame, write_frame,
-};
+use solferry_proto::{Entry, Hello, Offer, PROTOCOL_VERSION, close, read_small_frame, write_frame};
 
 use super::paths::{clean_label, sanitize};
 use crate::error::{Error, Result};
@@ -69,9 +67,6 @@ pub(crate) fn transfer_label(entries: &[Entry]) -> String {
 
 pub(crate) fn validate_offer(offer: &Offer) -> Result<Vec<PathBuf>> {
     let invalid = |reason: &str| Error::InvalidOffer(reason.to_owned());
-    if offer.transfer_id.len() != HASH_LEN {
-        return Err(invalid("malformed transfer id"));
-    }
     if offer.entries.is_empty() || offer.entries.len() > MAX_ENTRIES {
         return Err(invalid("unacceptable entry count"));
     }

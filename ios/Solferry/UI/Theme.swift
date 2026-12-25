@@ -66,7 +66,6 @@ extension Font {
     static let captionText = sans(TypeTokens.caption)
     static let digitText = sans(22, medium: true)
     static let launchText = sans(TypeTokens.body + 2, medium: true)
-    static let tabText = sans(11, medium: true)
 }
 
 private struct Themed: ViewModifier {

@@ -130,7 +130,7 @@ fn verified(manifest: &[u8], signature: &[u8], key: &str) -> Result<Release> {
 }
 
 fn newer(release: &str, current: &str) -> Result<bool> {
-    let release = Version::parse(release.trim_start_matches('v')).map_err(failed)?;
+    let release = Version::parse(release).map_err(failed)?;
     let current = Version::parse(current).map_err(failed)?;
     Ok(release > current)
 }
@@ -244,7 +244,6 @@ mod tests {
     #[test]
     fn only_later_versions_count_as_newer() {
         assert!(newer("0.10.0", "0.9.9").unwrap());
-        assert!(newer("v1.0.0", "0.9.9").unwrap());
         assert!(!newer("0.9.9", "0.9.9").unwrap());
         assert!(!newer("0.9.8", "0.9.9").unwrap());
     }

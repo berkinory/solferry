@@ -8,8 +8,8 @@ use gpui_kit::{
     ease_out_quint, px, svg, transparent_black,
 };
 use rust_i18n::t;
-use solferry_core::Appearance;
 
+use super::appearance::chosen;
 use super::button::Button;
 use super::devices::{self, Row};
 use super::main_view::file_picker;
@@ -64,9 +64,7 @@ impl Popover {
         #[cfg(target_os = "macos")]
         crate::popover::borderless(window);
         let state = cx.global::<Shell>().state.clone();
-        let appearance =
-            state.read(cx).config.as_ref().map_or(Appearance::System, |c| c.appearance);
-        theme::apply(appearance, window, cx);
+        theme::apply(chosen(state.read(cx)), window, cx);
         cx.observe(&state, |_, _, cx| cx.notify()).detach();
         cx.observe_window_activation(window, |view: &mut Self, window, cx| {
             if window.is_window_active() {

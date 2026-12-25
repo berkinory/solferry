@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::error::Result;
+use crate::relay::RelayLink;
 use crate::store;
 
 const CONFIG_FILE: &str = "config.json";
@@ -81,6 +82,15 @@ impl Config {
 
     pub fn save(&self, data_dir: &Path) -> Result<()> {
         store::write_json(&data_dir.join(CONFIG_FILE), self)
+    }
+
+    /// Adds `link`, parsed as `added`. A new link for a relay already here is its new token, so it
+    /// replaces the old one.
+    pub fn add_relay(&mut self, link: String, added: &RelayLink) {
+        self.relays.retain(|existing| {
+            RelayLink::parse(existing).map_or(true, |existing| !existing.same_server(added))
+        });
+        self.relays.push(link);
     }
 }
 

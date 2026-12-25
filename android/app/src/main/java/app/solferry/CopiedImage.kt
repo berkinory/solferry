@@ -16,7 +16,7 @@ object CopiedImage {
      * text. Android only lets the app on screen read the clipboard.
      */
     fun pasted(context: Context): Uri? {
-        val clip = clipboard(context).primaryClip?.takeIf { it.itemCount > 0 } ?: return null
+        val clip = context.getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 } ?: return null
         val item = clip.getItemAt(0)
         if (!item.text.isNullOrBlank()) return null
         return item.uri?.takeIf { clip.description.hasMimeType("image/*") }
@@ -37,6 +37,4 @@ object CopiedImage {
             if (scale < 1) decoder.setTargetSize((info.size.width * scale).toInt().coerceAtLeast(1), (info.size.height * scale).toInt().coerceAtLeast(1))
         }
     }.getOrNull()
-
-    private fun clipboard(context: Context) = context.getSystemService(ClipboardManager::class.java)
 }

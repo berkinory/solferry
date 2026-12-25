@@ -19,7 +19,6 @@ iroh-mdns-address-lookup = "0.6"
 # Matches what iroh uses, so only one copy of netdev and its netlink stack gets built.
 netdev = "0.46"
 
-anyhow = "1"
 bytes = "1"
 blake3 = { version = "1", features = ["rayon", "mmap"] }
 clap = { version = "4", features = ["derive", "env"] }

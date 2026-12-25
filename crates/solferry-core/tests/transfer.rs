@@ -84,16 +84,14 @@ async fn delivers_a_directory_tree_intact() {
 #[tokio::test(flavor = "multi_thread")]
 async fn resumes_after_the_receiver_restarts() {
     let sender = peer("sender", Visibility::Everyone).await;
-    let mut receiver = peer("receiver", Visibility::Everyone).await;
+    let receiver = peer("receiver", Visibility::Everyone).await;
     let source = TempDir::new().unwrap();
     let file = source.path().join("movie.bin");
     write_random(&file, 64 * 1024 * 1024);
     let destination = receiver.data.join("inbox");
 
     let mut events = receiver.node.events();
-    let receiver_node = receiver.node.clone();
-    let offers = std::mem::replace(&mut receiver.offers, mpsc::channel(1).1);
-    accept_all(offers, destination.clone());
+    accept_all(receiver.offers, destination.clone());
     let target = receiver.node.addr();
     let first = tokio::spawn({
         let node = sender.node.clone();
@@ -102,7 +100,7 @@ async fn resumes_after_the_receiver_restarts() {
     });
     wait_for_progress(&mut events, 8 * 1024 * 1024).await;
     first.abort();
-    receiver_node.shutdown().await.unwrap();
+    receiver.node.shutdown().await.unwrap();
 
     let (restarted, offers) = start(&receiver.data).await;
     accept_all(offers, destination.clone());
@@ -151,28 +149,24 @@ async fn wait_for_recorded(partial: &Path) -> (PathBuf, u64) {
 #[tokio::test(flavor = "multi_thread")]
 async fn corrupted_partial_data_is_never_delivered() {
     let sender = peer("sender", Visibility::Everyone).await;
-    let mut receiver = peer("receiver", Visibility::Everyone).await;
+    let receiver = peer("receiver", Visibility::Everyone).await;
     let source = TempDir::new().unwrap();
     let file = source.path().join("doc.bin");
     write_random(&file, CORRUPTED_SIZE);
     let destination = receiver.data.join("inbox");
 
-    let mut events = receiver.node.events();
-    let node = receiver.node.clone();
-    let offers = std::mem::replace(&mut receiver.offers, mpsc::channel(1).1);
-    accept_all(offers, destination.clone());
+    accept_all(receiver.offers, destination.clone());
     let target = receiver.node.addr();
     let first = tokio::spawn({
         let sender = sender.node.clone();
         let file = file.clone();
         async move { sender.send(target, vec![file]).await }
     });
-    wait_for_progress(&mut events, 1024 * 1024).await;
     // Progress counts bytes off the wire. Only bytes a segment recorded on disk are trusted on
     // resume, so the corruption has to land in one of those.
     let (staging, segment) = wait_for_recorded(&destination.join(".solferry-partial")).await;
     first.abort();
-    node.shutdown().await.unwrap();
+    receiver.node.shutdown().await.unwrap();
 
     let mut part = fs::File::options().read(true).write(true).open(staging.join("0")).unwrap();
     let offset = segment * SEGMENT + 1024;

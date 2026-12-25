@@ -132,7 +132,6 @@ private struct RelayRow: View {
 
 private struct RelayCard: View {
     @Environment(Engine.self) private var engine
-    @Environment(\.palette) private var palette
     @Environment(\.openURL) private var openURL
     @State private var link = ""
 

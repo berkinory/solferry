@@ -146,7 +146,6 @@
     <string name="relay_limit_title">Relay の速度制限</string>
     <string name="relay_limit_hint">ファイルが Relay を経由するときだけ適用されます。直接接続は制限されません。</string>
     <string name="relay_limit_none">制限なし</string>
-    <string name="relay_limit_speed">%1$d MB/s</string>
     <string name="folder_title">ファイルの保存先</string>
     <string name="folder_downloads">ダウンロード/Solferry</string>
     <string name="folder_reset">リセット</string>

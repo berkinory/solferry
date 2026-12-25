@@ -21,7 +21,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -76,21 +75,18 @@ fun Button(
     val sized = modifier.height(height).defaultMinSize(minWidth = 1.dp)
     val padding = PaddingValues(horizontal = 14.dp)
     when (kind) {
-        ButtonKind.Primary -> androidx.compose.material3.Button(
-            onClick, sized, enabled, shape,
-            ButtonDefaults.buttonColors(containerColor = palette.primaryFill, contentColor = palette.onPrimary),
-            contentPadding = padding,
-        ) { content(palette.onPrimary) }
-        ButtonKind.Danger -> androidx.compose.material3.Button(
-            onClick, sized, enabled, shape,
-            ButtonDefaults.buttonColors(containerColor = palette.dangerFill, contentColor = palette.onPrimary),
-            contentPadding = padding,
-        ) { content(palette.onPrimary) }
-        ButtonKind.Warning -> androidx.compose.material3.Button(
-            onClick, sized, enabled, shape,
-            ButtonDefaults.buttonColors(containerColor = palette.warningFill, contentColor = palette.onPrimary),
-            contentPadding = padding,
-        ) { content(palette.onPrimary) }
+        ButtonKind.Primary, ButtonKind.Danger, ButtonKind.Warning -> {
+            val fill = when (kind) {
+                ButtonKind.Danger -> palette.dangerFill
+                ButtonKind.Warning -> palette.warningFill
+                else -> palette.primaryFill
+            }
+            androidx.compose.material3.Button(
+                onClick, sized, enabled, shape,
+                ButtonDefaults.buttonColors(containerColor = fill, contentColor = palette.onPrimary),
+                contentPadding = padding,
+            ) { content(palette.onPrimary) }
+        }
         ButtonKind.Secondary -> OutlinedButton(
             onClick, sized, enabled, shape,
             ButtonDefaults.outlinedButtonColors(contentColor = palette.ink),
@@ -161,12 +157,3 @@ fun Field(
         },
     )
 }
-
-@Composable
-fun ProgressBar(fraction: Float, tone: Color) = LinearProgressIndicator(
-    progress = { fraction.coerceIn(0f, 1f) },
-    Modifier.fillMaxWidth(),
-    color = tone,
-    trackColor = LocalPalette.current.control,
-    drawStopIndicator = {},
-)
