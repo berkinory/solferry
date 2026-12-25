@@ -3,7 +3,7 @@ import SwiftUI
 enum Glyph: String {
     case add, alert, android, apple, blocked, cancel, check, clipboard, computer, copy, delete, devices, download
     case appearance, external, file, folder, history, home, key, link, linux, mark, more, nearby, notification, qr, relay, send, settings, shield
-    case cursor, transfers, upload, view, windows
+    case cursor, upload, view, windows
     case chevronDown = "chevron-down", chevronUp = "chevron-up"
     case typeArchive = "type-archive", typeAudio = "type-audio", typeCode = "type-code", typeDoc = "type-doc"
     case typeImage = "type-image", typePackage = "type-package", typePdf = "type-pdf", typeSheet = "type-sheet"
@@ -98,15 +98,13 @@ struct DeviceTile: View {
 struct Caption: View {
     @Environment(\.palette) private var palette
     let text: String
-    var color: Color?
 
-    init(_ text: String, color: Color? = nil) {
+    init(_ text: String) {
         self.text = text
-        self.color = color
     }
 
     var body: some View {
-        Text(text).font(.captionText).foregroundStyle(color ?? palette.inkMuted).lineLimit(1)
+        Text(text).font(.captionText).foregroundStyle(palette.inkMuted).lineLimit(1)
     }
 }
 

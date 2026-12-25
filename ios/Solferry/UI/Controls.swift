@@ -114,12 +114,3 @@ struct PasteInto: View {
         ClipboardButton { text = $0.trimmingCharacters(in: .whitespacesAndNewlines) }
     }
 }
-
-struct ProgressLine: View {
-    let fraction: Double
-    let tone: Color
-
-    var body: some View {
-        ProgressView(value: min(max(fraction, 0), 1)).tint(tone)
-    }
-}

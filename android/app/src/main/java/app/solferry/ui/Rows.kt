@@ -31,9 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.solferry.Engine
-import app.solferry.Phase
 import app.solferry.R
-import app.solferry.Transfer
 import app.solferry.design.MotionTokens
 import uniffi.solferry_ffi.HistoryEntry
 import uniffi.solferry_ffi.Nearby

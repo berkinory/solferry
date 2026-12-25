@@ -46,7 +46,7 @@ A device's name can be copied, its key can't. Each device gets one of eight `ide
 
 ## Type
 
-Inter Tight for text and Geist Mono for numbers that change, so sizes and speeds don't jitter. Medium is the heaviest weight, nothing is bold. iOS uses SF Pro. Five sizes: `caption`, `label`, `body`, `title`, and `code` for the six digits people compare while pairing.
+Inter Tight for text and Geist Mono for numbers that change, so sizes and speeds don't jitter. Medium is the heaviest weight, nothing is bold. iOS uses SF Pro. Four sizes: `caption`, `label`, `body`, and `title`.
 
 ## Motion
 

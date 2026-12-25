@@ -148,7 +148,6 @@
     <string name="relay_limit_title">Snelheidslimiet voor Relay</string>
     <string name="relay_limit_hint">Geldt alleen zolang bestanden via de Relay gaan. Directe verbindingen worden nooit beperkt.</string>
     <string name="relay_limit_none">Geen limiet</string>
-    <string name="relay_limit_speed">%1$d MB/s</string>
     <string name="folder_title">Bestanden opslaan in</string>
     <string name="folder_downloads">Downloads/Solferry</string>
     <string name="folder_reset">Terugzetten</string>

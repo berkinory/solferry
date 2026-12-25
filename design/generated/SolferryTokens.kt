@@ -80,7 +80,6 @@ object SpaceTokens {
     const val md = 12
     const val lg = 16
     const val xl = 24
-    const val xxl = 32
 }
 
 object RadiusTokens {
@@ -96,7 +95,6 @@ object TypeTokens {
     const val label = 13
     const val body = 14
     const val title = 18
-    const val code = 28
 }
 
 object MotionTokens {

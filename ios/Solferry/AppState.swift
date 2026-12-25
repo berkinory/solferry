@@ -48,7 +48,6 @@ struct ReceivedText: Identifiable {
 }
 
 struct Me {
-    let id: String
     let fingerprint: String
     let name: String
     let visibility: String
@@ -102,8 +101,8 @@ struct AppState {
 
     mutating func apply(_ update: Update, now: UInt64) {
         switch update {
-        case let .ready(id, fingerprint, name, _, visibility, _, relaySpeedLimit):
-            me = Me(id: id, fingerprint: fingerprint, name: name, visibility: visibility, relaySpeedLimit: relaySpeedLimit)
+        case let .ready(_, fingerprint, name, _, visibility, _, relaySpeedLimit):
+            me = Me(fingerprint: fingerprint, name: name, visibility: visibility, relaySpeedLimit: relaySpeedLimit)
             startProblem = nil
         case let .startFailed(problem, reason):
             startProblem = problem
@@ -180,7 +179,7 @@ struct AppState {
             pairingCode = nil
             joining = false
             pairingAddress = false
-        case let .sendFailed(_, problem):
+        case let .sendFailed(problem):
             toast(.failure, problem.title)
         case let .textReceived(name, text, autoCopy):
             self.text = ReceivedText(id: now, name: name, text: text, copied: autoCopy)
@@ -195,7 +194,7 @@ struct AppState {
         case let .linkFailed(problem):
             link = nil
             toast(.failure, problem.title)
-        case let .linkReceived(name, _):
+        case let .linkReceived(name):
             link?.received.append(name)
             toast(.success, String(localized: "Received \(name)"))
         case let .linkText(text):

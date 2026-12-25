@@ -231,7 +231,6 @@ relays:
     title: "Relay 限速"
     hint: "仅在文件经由 Relay 传输时生效，直接连接始终不限速。"
     none: "不限速"
-    speed: "%{amount} MB/s"
 updates:
   title: "更新"
   check: "立即检查"

@@ -147,7 +147,7 @@ impl Solferry {
                 let name = peer_name(&node, &target);
                 if let Err(error) = node.send_named(target, named).await {
                     let problem = Problem::about(&error, &name);
-                    listener.update(Update::SendFailed { name, problem });
+                    listener.update(Update::SendFailed { problem });
                 }
             },
             Some(peer),
@@ -176,7 +176,7 @@ impl Solferry {
                 };
                 if let Err(error) = sent.await {
                     let problem = Problem::about(&error, &name);
-                    listener.update(Update::SendFailed { name, problem });
+                    listener.update(Update::SendFailed { problem });
                 }
             },
             Some(peer),
@@ -387,11 +387,7 @@ impl Solferry {
         }
         self.change(move |config| {
             let Ok(added) = RelayLink::parse(&link) else { return };
-            // A new link for a relay already here is its new token, so it replaces the old one.
-            config.relays.retain(|existing| {
-                RelayLink::parse(existing).map_or(true, |existing| !existing.same_server(&added))
-            });
-            config.relays.push(link);
+            config.add_relay(link, &added);
         });
     }
 
@@ -423,15 +419,6 @@ impl Solferry {
             };
         });
     }
-
-    pub fn shutdown(&self) {
-        let session = self.session.clone();
-        self.runtime.block_on(async move {
-            if let Some(active) = session.lock().await.take() {
-                active.stop().await;
-            }
-        });
-    }
 }
 
 impl Solferry {
@@ -454,7 +441,7 @@ impl Solferry {
                     let found = address(&node, &memory, &peer);
                     if found.is_none() {
                         let problem = (&solferry_core::Error::UnknownDevice(peer.clone())).into();
-                        listener.update(Update::SendFailed { name: peer, problem });
+                        listener.update(Update::SendFailed { problem });
                         return;
                     }
                     found

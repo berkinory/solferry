@@ -2,7 +2,7 @@
 //! an answer the other way, and a device about to go away says so.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use futures::future::join_all;
@@ -11,6 +11,7 @@ use iroh::endpoint::Connection;
 use iroh::protocol::{AcceptError, ProtocolHandler};
 use solferry_proto::{ALPN_LEAVING, ALPN_PRESENCE, close};
 
+use super::relays::lock;
 use super::{Node, Shared};
 use crate::event::Event;
 use crate::trust::Device;
@@ -158,8 +159,4 @@ pub(super) async fn answers(shared: &Shared, device: &Device) -> bool {
         heard.aware.remove(&device.id);
     }
     false
-}
-
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    mutex.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }

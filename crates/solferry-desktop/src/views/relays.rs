@@ -137,12 +137,6 @@ pub fn add(view: &MainView, window: &mut Window, cx: &mut Context<MainView>) {
             return;
         }
     };
-    // A new link for a relay already here is its new token, so it replaces the old one.
-    change(view, cx, |config| {
-        config.relays.retain(|existing| {
-            RelayLink::parse(existing).map_or(true, |existing| !existing.same_server(&added))
-        });
-        config.relays.push(url);
-    });
+    change(view, cx, |config| config.add_relay(url, &added));
     view.relay_input.update(cx, |input, cx| input.set_value("", window, cx));
 }

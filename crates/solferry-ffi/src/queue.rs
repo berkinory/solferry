@@ -10,7 +10,7 @@ use solferry_core::{
 };
 use tokio::task::AbortHandle;
 
-use crate::types::{Problem, device_id};
+use crate::types::Problem;
 use crate::update::Update;
 use crate::{Listener, Solferry, adopt};
 
@@ -26,10 +26,8 @@ pub struct QueuedFile {
 #[derive(Clone, Debug, uniffi::Record)]
 pub struct QueueEntry {
     pub id: u64,
-    pub peer: String,
     pub name: String,
     pub label: String,
-    pub expires_ms: u64,
     pub references: Vec<String>,
 }
 
@@ -37,10 +35,8 @@ impl From<&QueuedSend> for QueueEntry {
     fn from(entry: &QueuedSend) -> Self {
         Self {
             id: entry.id,
-            peer: device_id(&entry.peer),
             name: entry.peer_name.clone(),
             label: entry.label.clone(),
-            expires_ms: entry.expires_ms(),
             references: entry.references(),
         }
     }
@@ -115,7 +111,7 @@ impl Solferry {
                     Ok(_) => listener.update(Update::Queued { name }),
                     Err(error) => {
                         let problem = Problem::about(&error, &name);
-                        listener.update(Update::SendFailed { name, problem });
+                        listener.update(Update::SendFailed { problem });
                     }
                 }
             },

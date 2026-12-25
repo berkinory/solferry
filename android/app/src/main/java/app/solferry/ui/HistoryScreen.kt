@@ -64,10 +64,8 @@ private fun NoHistory() = Column(Modifier.fillMaxSize()) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(SpaceTokens.xs.dp, Alignment.CenterVertically),
     ) {
-        Box(Modifier.padding(bottom = SpaceTokens.md.dp), contentAlignment = Alignment.Center) {
-            Box(Modifier.size(56.dp).background(palette.control, FieldShape).border(1.dp, palette.line, FieldShape), contentAlignment = Alignment.Center) {
-                Glyph(R.drawable.ic_history, palette.inkMuted, 24)
-            }
+        Box(Modifier.padding(bottom = SpaceTokens.md.dp).size(56.dp).background(palette.control, FieldShape).border(1.dp, palette.line, FieldShape), contentAlignment = Alignment.Center) {
+            Glyph(R.drawable.ic_history, palette.inkMuted, 24)
         }
         Text(stringResource(R.string.history_empty_title), style = MaterialTheme.typography.titleMedium)
         Muted(stringResource(R.string.history_empty_body))

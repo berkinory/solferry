@@ -84,7 +84,6 @@ enum SpaceTokens {
     static let md: Double = 12
     static let lg: Double = 16
     static let xl: Double = 24
-    static let xxl: Double = 32
 }
 
 enum RadiusTokens {
@@ -100,7 +99,6 @@ enum TypeTokens {
     static let label: Double = 13
     static let body: Double = 14
     static let title: Double = 18
-    static let code: Double = 28
 }
 
 enum MotionTokens {

@@ -18,7 +18,6 @@ private struct Target: Identifiable {
 /// Everything about one send on its own screen: what goes, and who gets it.
 struct SendScreen: View {
     @Environment(Engine.self) private var engine
-    @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
     @State private var chosen: Set<String> = []
     @State private var appeared = false

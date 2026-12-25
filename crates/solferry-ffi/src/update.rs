@@ -128,7 +128,6 @@ pub enum Update {
         problem: Problem,
     },
     SendFailed {
-        name: String,
         problem: Problem,
     },
     TextReceived {
@@ -152,7 +151,6 @@ pub enum Update {
     /// A browser sent a file through the receive link.
     LinkReceived {
         name: String,
-        bytes: u64,
     },
     /// A browser sent text through the receive link.
     LinkText {
@@ -214,9 +212,7 @@ impl Update {
                 id: id.to_string(),
                 path: path.as_ref().map(|path| path.to_string_lossy().into_owned()),
             },
-            Event::LinkReceived { name, bytes } => {
-                Self::LinkReceived { name: name.clone(), bytes: *bytes }
-            }
+            Event::LinkReceived { name, .. } => Self::LinkReceived { name: name.clone() },
             Event::LinkText { text } => Self::LinkText { text: text.clone() },
             Event::Present { peer } => Self::Present { id: device_id(peer) },
             Event::Absent { peer } => Self::Absent { id: device_id(peer) },

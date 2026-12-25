@@ -44,11 +44,11 @@ val FloorShape = RoundedCornerShape(RadiusTokens.floor.dp)
 
 /** One line and 3dp of padding, so what it holds sits exactly 4dp inside it. */
 @Composable
-fun Frame(modifier: Modifier = Modifier, line: Color = LocalPalette.current.line, content: @Composable ColumnScope.() -> Unit) = Column(
+fun Frame(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(
     modifier.fillMaxWidth()
         .dropShadow(CardShape, Shadow(radius = 2.dp, color = Color.Black.copy(alpha = 0.06f), offset = DpOffset(0.dp, 1.dp)))
         .background(LocalPalette.current.page, CardShape)
-        .border(1.dp, line, CardShape)
+        .border(1.dp, LocalPalette.current.line, CardShape)
         .padding(4.dp),
     content = content,
 )
@@ -57,7 +57,6 @@ fun Frame(modifier: Modifier = Modifier, line: Color = LocalPalette.current.line
 @Composable
 fun Well(
     modifier: Modifier = Modifier,
-    ground: Color = LocalPalette.current.well,
     padding: Dp = SpaceTokens.sm.dp,
     spacing: Dp = SpaceTokens.xs.dp,
     onClick: (() -> Unit)? = null,
@@ -74,7 +73,7 @@ fun Well(
     val tap = if (onClick != null) Modifier.clip(WellShape).clickable(press, ripple(), onClick = onClick) else Modifier
     Column(
         modifier.fillMaxWidth()
-            .background(if (pressed) palette.raised else ground, WellShape)
+            .background(if (pressed) palette.raised else palette.well, WellShape)
             .innerShadow(WellShape, Shadow(radius = 2.dp, color = depth, offset = DpOffset(0.dp, 1.dp)))
             .innerShadow(WellShape, Shadow(radius = 0.dp, color = rim, spread = 1.dp))
             .then(tap)
@@ -86,8 +85,8 @@ fun Well(
 
 /** A well with room for text, spaced for reading rather than for rows. */
 @Composable
-fun PaddedWell(ground: Color = LocalPalette.current.well, content: @Composable ColumnScope.() -> Unit) =
-    Well(ground = ground, padding = SpaceTokens.lg.dp, spacing = SpaceTokens.sm.dp, content = content)
+fun PaddedWell(content: @Composable ColumnScope.() -> Unit) =
+    Well(padding = SpaceTokens.lg.dp, spacing = SpaceTokens.sm.dp, content = content)
 
 /** A frame with an icon and title over the well that holds its rows. */
 @Composable
@@ -95,10 +94,9 @@ fun Card(
     @DrawableRes icon: Int,
     title: String,
     tone: Color = LocalPalette.current.inkMuted,
-    line: Color = LocalPalette.current.line,
     aside: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
-) = Frame(line = line) {
+) = Frame {
     Row(
         Modifier.fillMaxWidth().height(36.dp).padding(start = SpaceTokens.lg.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,

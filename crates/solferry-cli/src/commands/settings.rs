@@ -39,7 +39,7 @@ pub async fn status(data_dir: &Path, json: bool) -> Result<()> {
     node.shutdown().await
 }
 
-pub async fn check_relays(data_dir: &Path, json: bool) -> Result<()> {
+async fn check_relays(data_dir: &Path, json: bool) -> Result<()> {
     let (node, _) = super::start(data_dir.to_owned()).await?;
     let relays = node.relay_health(RELAY_CHECK_WAIT).await;
     let healthy = relays.iter().all(|relay| relay.accepted);
@@ -105,9 +105,9 @@ pub fn rename(data_dir: &Path, name: String, json: bool) -> Result<()> {
     Ok(())
 }
 
-pub fn relay(data_dir: &Path, command: RelayCommand, json: bool) -> Result<()> {
+pub async fn relay(data_dir: &Path, command: RelayCommand, json: bool) -> Result<()> {
     match command {
-        RelayCommand::Check => Ok(()),
+        RelayCommand::Check => check_relays(data_dir, json).await,
         RelayCommand::Show => {
             let config = Config::load(data_dir)?;
             if json {
@@ -127,17 +127,16 @@ pub fn relay(data_dir: &Path, command: RelayCommand, json: bool) -> Result<()> {
         }
         RelayCommand::Add { url } => {
             let added = RelayLink::parse(&url)?;
-            update(data_dir, |config| {
-                config.relays.retain(|existing| !same_relay(existing, &added));
-                config.relays.push(url);
-            })?;
+            update(data_dir, |config| config.add_relay(url, &added))?;
             print_relay_change("relay_add", &added, json);
             Ok(())
         }
         RelayCommand::Remove { url } => {
             let removed = RelayLink::parse(&url)?;
             update(data_dir, |config| {
-                config.relays.retain(|existing| !same_relay(existing, &removed));
+                config.relays.retain(|existing| {
+                    !RelayLink::parse(existing).is_ok_and(|link| link.same_server(&removed))
+                });
             })?;
             print_relay_change("relay_remove", &removed, json);
             Ok(())
@@ -171,10 +170,6 @@ fn address(link: &str) -> String {
 /// What people see: the server, and whether a token goes with it.
 fn shown(link: &str) -> String {
     RelayLink::parse(link).map_or_else(|_| "invalid relay".to_owned(), |link| link.masked())
-}
-
-fn same_relay(link: &str, other: &RelayLink) -> bool {
-    RelayLink::parse(link).is_ok_and(|link| link.url() == other.url())
 }
 
 fn update(data_dir: &Path, change: impl FnOnce(&mut Config)) -> Result<()> {

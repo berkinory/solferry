@@ -42,10 +42,9 @@ class Stage:
             for _ in range(size_mib):
                 target.write(source.read(1024 * 1024))
         self.inbox = self.work / "inbox"
-        self.receiver = None
 
     def listen(self):
-        self.receiver = self.b.spawn(["receive", "--yes", "--dir", self.inbox], self.work / "receive.log")
+        self.b.spawn(["receive", "--yes", "--dir", self.inbox], self.work / "receive.log")
         time.sleep(1.5)
 
     def send(self, timeout=240):
@@ -71,23 +70,17 @@ def summary(rc, output, seconds, ok, mib):
 
 
 def in_background(seconds, action):
-    timer = threading.Timer(seconds, action)
-    timer.start()
-    return timer
+    threading.Timer(seconds, action).start()
 
 
-def nat_cone():
-    stage = Stage("cone")
-    stage.listen()
-    rc, output, seconds = stage.send()
-    return summary(rc, output, seconds, stage.delivered(), 200), stage
+def plain(nat, size_mib=200):
+    def run():
+        stage = Stage(nat, size_mib)
+        stage.listen()
+        rc, output, seconds = stage.send()
+        return summary(rc, output, seconds, stage.delivered(), size_mib), stage
 
-
-def nat_symmetric_own_relay():
-    stage = Stage("symmetric")
-    stage.listen()
-    rc, output, seconds = stage.send()
-    return summary(rc, output, seconds, stage.delivered(), 200), stage
+    return run
 
 
 def nat_no_relay():
@@ -109,7 +102,6 @@ def relay_from_pairing():
     lab.start_relays(RELAY, work)
     lab.configure(work / "a", "alpha", [lab.RELAY_X])
     lab.configure(work / "b", "beta", [])
-    (work / "b" / "config.json").write_text(json.dumps({"name": "beta", "relay_ca_file": str(work / "ca.pem")}))
     sender, receiver = lab.Host("solferry-a", work / "a", SOLFERRY), lab.Host("solferry-b", work / "b", SOLFERRY)
     rc, output, _ = lab.pair(sender, receiver, work)
     if rc:
@@ -133,7 +125,6 @@ def relay_wrong_token():
     lab.start_relays(RELAY, work)
     lab.configure(work / "a", "alpha", [lab.RELAY_X.replace(lab.RELAY_TOKEN, "wrong")])
     lab.configure(work / "b", "beta", [])
-    (work / "b" / "config.json").write_text(json.dumps({"name": "beta", "relay_ca_file": str(work / "ca.pem")}))
     inviter, joiner = lab.Host("solferry-a", work / "a", SOLFERRY), lab.Host("solferry-b", work / "b", SOLFERRY)
     rc, output, seconds = lab.pair(inviter, joiner, work)
     stage = type("Refused", (), {"close": lambda self: (inviter.stop(), joiner.stop())})()
@@ -148,8 +139,7 @@ def relay_rotation():
     lab.up("symmetric")
     lab.start_relays(RELAY, work)
     lab.configure(work / "a", "alpha", [lab.RELAY_X])
-    (work / "b").mkdir()
-    (work / "b" / "config.json").write_text(json.dumps({"name": "beta", "relay_ca_file": str(work / "ca.pem")}))
+    lab.configure(work / "b", "beta", [])
     sender, receiver = lab.Host("solferry-a", work / "a", SOLFERRY), lab.Host("solferry-b", work / "b", SOLFERRY)
     stage = type("Rotated", (), {"close": lambda self: (sender.stop(), receiver.stop())})()
     rc, output, _ = lab.pair(sender, receiver, work)
@@ -256,13 +246,6 @@ def address_change():
     return summary(rc, output, seconds, stage.delivered(), 1500), stage
 
 
-def direct_path():
-    stage = Stage("cone", 2000)
-    stage.listen()
-    rc, output, seconds = stage.send()
-    return summary(rc, output, seconds, stage.delivered(), 2000), stage
-
-
 def offline_lan():
     work = Path(tempfile.mkdtemp(prefix="solferry-netlab-"))
     work.chmod(0o755)
@@ -283,14 +266,14 @@ def offline_lan():
 
 
 SCENARIOS = {
-    "nat-cone": nat_cone,
-    "nat-symmetric-own-relay": nat_symmetric_own_relay,
+    "nat-cone": plain("cone"),
+    "nat-symmetric-own-relay": plain("symmetric"),
     "nat-no-relay": nat_no_relay,
     "relay-from-pairing": relay_from_pairing,
     "relay-wrong-token": relay_wrong_token,
     "relay-rotation": relay_rotation,
     "relay-speed-limit": relay_speed_limit,
-    "direct-throughput": direct_path,
+    "direct-throughput": plain("cone", 2000),
     "offline-lan": offline_lan,
     "wifi-link": bad_link("delay 5ms loss 0.5% rate 300mbit"),
     "lossy-link": bad_link("delay 40ms loss 1% rate 200mbit"),

@@ -19,7 +19,6 @@ extension View {
 /// One line and 3pt of padding, so what it holds sits exactly 4pt inside it.
 struct CardFrame<Content: View>: View {
     @Environment(\.palette) private var palette
-    var line: Color?
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -27,7 +26,7 @@ struct CardFrame<Content: View>: View {
             .padding(4)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(palette.page, in: cardShape)
-            .overlay(cardShape.strokeBorder(line ?? palette.line))
+            .overlay(cardShape.strokeBorder(palette.line))
             .shadow(color: .black.opacity(0.06), radius: 2, y: 1)
     }
 }
@@ -35,7 +34,6 @@ struct CardFrame<Content: View>: View {
 /// Set into the frame by shade and a soft inner shadow, with no line of its own.
 struct Well<Content: View>: View {
     @Environment(\.palette) private var palette
-    var ground: Color?
     var padding = SpaceTokens.sm
     var spacing = SpaceTokens.xs
     var action: (() -> Void)?
@@ -43,16 +41,16 @@ struct Well<Content: View>: View {
 
     var body: some View {
         if let action {
-            Button(action: action) { face(pressed: false) }
-                .buttonStyle(WellPress(ground: ground ?? palette.well, raised: palette.raised, night: palette.night, padding: padding))
+            Button(action: action) { face }
+                .buttonStyle(WellPress(ground: palette.well, raised: palette.raised, night: palette.night, padding: padding))
         } else {
-            face(pressed: false)
+            face
                 .padding(padding)
-                .background { WellGround(fill: ground ?? palette.well, night: palette.night) }
+                .background { WellGround(fill: palette.well, night: palette.night) }
         }
     }
 
-    private func face(pressed _: Bool) -> some View {
+    private var face: some View {
         VStack(alignment: .leading, spacing: spacing) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -85,11 +83,10 @@ private struct WellPress: ButtonStyle {
 
 /// A well with room for text, spaced for reading rather than for rows.
 struct PaddedWell<Content: View>: View {
-    var ground: Color?
     @ViewBuilder let content: Content
 
     var body: some View {
-        Well(ground: ground, padding: SpaceTokens.lg, spacing: SpaceTokens.sm) { content }
+        Well(padding: SpaceTokens.lg, spacing: SpaceTokens.sm) { content }
     }
 }
 
@@ -99,12 +96,11 @@ struct Card<Aside: View, Content: View>: View {
     let glyph: Glyph
     let title: LocalizedStringKey
     var tone: Color?
-    var line: Color?
     @ViewBuilder var aside: Aside
     @ViewBuilder let content: Content
 
     var body: some View {
-        CardFrame(line: line) {
+        CardFrame {
             HStack(spacing: SpaceTokens.sm) {
                 Icon(glyph, tint: tone ?? palette.inkMuted, size: 16)
                 Text(title)
@@ -122,8 +118,8 @@ struct Card<Aside: View, Content: View>: View {
 }
 
 extension Card where Aside == EmptyView {
-    init(glyph: Glyph, title: LocalizedStringKey, tone: Color? = nil, line: Color? = nil, @ViewBuilder content: () -> Content) {
-        self.init(glyph: glyph, title: title, tone: tone, line: line, aside: { EmptyView() }, content: content)
+    init(glyph: Glyph, title: LocalizedStringKey, tone: Color? = nil, @ViewBuilder content: () -> Content) {
+        self.init(glyph: glyph, title: title, tone: tone, aside: { EmptyView() }, content: content)
     }
 }
 

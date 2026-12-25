@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use solferry_core::{IncomingOffer, Node, NodeOptions, Result, default_data_dir};
 use tokio::sync::mpsc;
 
-use crate::args::{Cli, Command, RelayCommand};
+use crate::args::{Cli, Command};
 
 pub async fn run(cli: Cli) -> Result<()> {
     let data_dir = cli.data_dir.unwrap_or_else(default_data_dir);
@@ -22,10 +22,7 @@ pub async fn run(cli: Cli) -> Result<()> {
     match cli.command {
         Command::Status => settings::status(&data_dir, json).await,
         Command::Rename { name } => settings::rename(&data_dir, name, json),
-        Command::Relay { command: RelayCommand::Check } => {
-            settings::check_relays(&data_dir, json).await
-        }
-        Command::Relay { command } => settings::relay(&data_dir, command, json),
+        Command::Relay { command } => settings::relay(&data_dir, command, json).await,
         Command::Send { text: Some(text), targets, .. } => {
             send::text(data_dir, text, targets, json).await
         }

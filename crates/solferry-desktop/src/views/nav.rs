@@ -2,13 +2,13 @@ use std::time::Duration;
 
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::{
-    Animation, AnimationExt, AnyElement, BoxShadow, Context, InteractiveElement, IntoElement,
-    ParentElement, SharedString, StatefulInteractiveElement, Styled, black, div, ease_out_quint,
-    point, px,
+    Animation, AnimationExt, AnyElement, Context, InteractiveElement, IntoElement, ParentElement,
+    SharedString, StatefulInteractiveElement, Styled, black, div, ease_out_quint, px,
 };
 use rust_i18n::t;
 
 use super::main_view::{MainView, Page};
+use super::ui;
 use crate::assets::{Glyph, icon};
 use crate::format;
 use crate::theme::{color, palette};
@@ -88,13 +88,7 @@ pub fn render(view: &MainView, cx: &mut Context<MainView>) -> AnyElement {
                 .bg(cx.theme().background)
                 .border_1()
                 .border_color(cx.theme().border)
-                .shadow(vec![BoxShadow {
-                    color: black().opacity(0.2),
-                    offset: point(px(0.), px(5.)),
-                    blur_radius: px(15.),
-                    spread_radius: px(0.),
-                    inset: false,
-                }])
+                .shadow(vec![ui::shadow(black().opacity(0.2), 5., 15., 0., false)])
                 .child(indicator)
                 .children(items),
         )
