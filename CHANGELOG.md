@@ -10,6 +10,10 @@ Written by hand for people using Solferry. Each release's section becomes its Gi
 - Offers list the first three files and folders by name, with how many more there are. From a paired device, photos among them show a small picture, a single photo shows larger, and Android shows it in the notification too. Unpaired devices only ever show names.
 - History shows transfers while they run, at the top with how far they are, and you can cancel them from there.
 
+### Changed
+
+- Commands like `solferry devices` no longer take four seconds when a paired device is off.
+
 ### Fixed
 
 - A transfer that loses its connection keeps trying for five minutes after it last moved, however long it has been running, and the receiving device takes it back without asking again. Before, a transfer that had run for over five minutes gave up at the first drop, the receiver showed it as failed, and someone had to accept it again.

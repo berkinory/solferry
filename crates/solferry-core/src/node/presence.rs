@@ -33,6 +33,21 @@ pub(crate) struct Heard {
     /// Answered this device's own probe since it started or last told them goodbye. Until then
     /// they may still have it down as gone, and only a probe from this side changes that.
     reached: HashSet<EndpointId>,
+    /// May be showing this device as there, so they are owed a goodbye.
+    aware: HashSet<EndpointId>,
+}
+
+impl Heard {
+    fn checked_in_lately(&self, peer: &EndpointId) -> bool {
+        self.checked_in.get(peer).is_some_and(|at| at.elapsed() < CHECK_IN_FRESH)
+    }
+}
+
+impl Shared {
+    /// Pairing shows each device to the other as there, before either has probed.
+    pub(super) fn met(&self, peer: EndpointId) {
+        lock(&self.heard).aware.insert(peer);
+    }
 }
 
 /// A finished handshake is the whole answer, so nothing is ever said on this protocol.
@@ -53,6 +68,7 @@ impl ProtocolHandler for PresenceHandler {
             let mut heard = lock(&self.0.heard);
             heard.checked_in.insert(peer, Instant::now());
             heard.left.remove(&peer);
+            heard.aware.insert(peer);
             drop(heard);
             let _ = self.0.events.send(Event::Present { peer });
             self.0.share_relays(peer);
@@ -91,12 +107,9 @@ impl Node {
         let shared = &self.shared;
         let (fresh, left, settled) = {
             let heard = lock(&shared.heard);
-            let fresh: HashSet<EndpointId> = heard
-                .checked_in
-                .iter()
-                .filter(|(_, at)| at.elapsed() < CHECK_IN_FRESH)
-                .map(|(id, _)| *id)
-                .collect();
+            let checked_in = heard.checked_in.keys().copied();
+            let fresh: HashSet<EndpointId> =
+                checked_in.filter(|id| heard.checked_in_lately(id)).collect();
             let settled: HashSet<EndpointId> =
                 fresh.intersection(&heard.reached).copied().collect();
             (fresh, heard.left.clone(), settled)
@@ -111,11 +124,13 @@ impl Node {
         answered.into_iter().filter(|id| !left.contains(id)).chain(fresh).collect()
     }
 
-    /// Tells the paired devices that this one is going away, so they stop showing it at once.
-    /// Waits about a second at most.
+    /// Tells the paired devices that may show this one that it is going away, so they stop at once.
+    /// The others are left alone: dialing one that is off holds up quitting for seconds.
     pub async fn leave(&self) {
         let shared = &self.shared;
-        let goodbyes = self.devices().into_iter().map(|device| async move {
+        let aware = lock(&shared.heard).aware.clone();
+        let devices = self.devices().into_iter().filter(|device| aware.contains(&device.id));
+        let goodbyes = devices.map(|device| async move {
             let goodbye = shared.endpoint.connect(device.addr(), ALPN_LEAVING);
             if let Ok(Ok(connection)) = tokio::time::timeout(LEAVE_WAIT, goodbye).await {
                 connection.close(close::DONE.into(), b"bye");
@@ -130,10 +145,19 @@ impl Node {
 /// Whether the device answers a presence probe right now.
 pub(super) async fn answers(shared: &Shared, device: &Device) -> bool {
     let probe = shared.endpoint.connect(device.addr(), ALPN_PRESENCE);
-    let Ok(Ok(connection)) = tokio::time::timeout(ANSWER_WAIT, probe).await else { return false };
-    connection.close(close::DONE.into(), b"seen");
-    lock(&shared.heard).reached.insert(device.id);
-    true
+    let answer = tokio::time::timeout(ANSWER_WAIT, probe).await;
+    let mut heard = lock(&shared.heard);
+    if let Ok(Ok(connection)) = answer {
+        connection.close(close::DONE.into(), b"seen");
+        heard.reached.insert(device.id);
+        heard.aware.insert(device.id);
+        return true;
+    }
+    // Neither side gets through, so it no longer shows this device either.
+    if !heard.checked_in_lately(&device.id) {
+        heard.aware.remove(&device.id);
+    }
+    false
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {

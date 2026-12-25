@@ -179,6 +179,7 @@ pub(super) async fn store_and_confirm(
     device: Device,
 ) -> Result<Device> {
     shared.trust().upsert(device.clone())?;
+    shared.met(device.id);
     write_frame(&mut send, &Finalized { ok: true }).await?;
     let _ = tokio::time::timeout(CONFIRM_WAIT, connection.closed()).await;
     Ok(device)
@@ -273,6 +274,7 @@ pub(super) async fn complete(
     };
     adopt_relays(shared, &device.relays).await;
     shared.trust().upsert(device.clone())?;
+    shared.met(device.id);
     connection.close(close::DONE.into(), b"paired");
     let _ = shared.events.send(Event::Paired { device });
     Ok(())
