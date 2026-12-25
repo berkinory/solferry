@@ -35,9 +35,17 @@ async fn start(data: &Path) -> (Node, mpsc::Receiver<IncomingOffer>) {
         .unwrap()
 }
 
+/// Every MiB differs, so data that lands in the wrong place shows. Only one MiB is made byte by
+/// byte, which an unoptimized build takes seconds to do for the larger files.
 fn write_random(path: &Path, size: usize) {
-    let data: Vec<u8> = (0..size).map(|i| i.wrapping_mul(2_654_435_761).to_le_bytes()[1]).collect();
-    fs::write(path, data).unwrap();
+    let mut block: Vec<u8> =
+        (0..1024 * 1024_usize).map(|i| i.wrapping_mul(2_654_435_761).to_le_bytes()[1]).collect();
+    let mut file = fs::File::create(path).unwrap();
+    for start in (0..size).step_by(block.len()) {
+        block[..8].copy_from_slice(&(start as u64).to_le_bytes());
+        let len = block.len().min(size - start);
+        file.write_all(&block[..len]).unwrap();
+    }
 }
 
 fn accept_all(mut offers: mpsc::Receiver<IncomingOffer>, destination: PathBuf) {
