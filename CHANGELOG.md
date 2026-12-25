@@ -18,6 +18,7 @@ Written by hand for people using Solferry. Each release's section becomes its Gi
 
 ### Fixed
 
+- Sharing a large folder through a link works however many files it holds. Before, it failed above roughly 1,000 files, or fewer where the system allows less, and blamed the path or the disk. A file that is changed, replaced or deleted while the link is up now fails to download until you share it again.
 - A transfer that loses its connection keeps trying for five minutes after it last moved, however long it has been running, and the receiving device takes it back without asking again. Before, a transfer that had run for over five minutes gave up at the first drop, the receiver showed it as failed, and someone had to accept it again.
 - Cancelling a send while it waits to reconnect stops it at once. Before, it kept trying for up to five minutes.
 - A phone you leave and open again within a few seconds shows as online on your other devices again. Before, it could stay offline there for as long as both apps were open.
