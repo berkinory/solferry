@@ -59,6 +59,12 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - run: cargo install cargo-ndk --locked
+          cache: gradle
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
       - run: ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" ./gradlew assembleDebug --console=plain
         working-directory: android
+        env:
+          # Nobody installs this APK, so the Rust core skips the release profile's LTO.
+          SOLFERRY_RUST_PROFILE: dev
