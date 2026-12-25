@@ -3,7 +3,9 @@
 
 import hashlib
 import json
+import os
 import re
+import signal
 import sys
 import tempfile
 import threading
@@ -301,9 +303,24 @@ SCENARIOS = {
 }
 
 
+def clean():
+    """Drops the namespaces and the payloads: up to 4 GB a scenario, in RAM where /tmp is a tmpfs."""
+    lab.down()
+    for work in Path(tempfile.gettempdir()).glob("solferry-netlab-*"):
+        lab.sh(f"rm -rf {work}")
+
+
+def interrupted(number, _):
+    # `timeout` and a cancelled run end here. Leaves at once: the scenario it cut short can't go on.
+    clean()
+    os._exit(128 + number)
+
+
 def main():
     wanted = sys.argv[2:] or list(SCENARIOS)
     results = {}
+    for number in [signal.SIGINT, signal.SIGTERM]:
+        signal.signal(number, interrupted)
     for name in wanted:
         print(f"== {name}", flush=True)
         try:
@@ -312,9 +329,7 @@ def main():
         except Exception as error:
             results[name] = {"error": repr(error)[:300]}
         print(json.dumps(results[name], ensure_ascii=False), flush=True)
-        for work in Path(tempfile.gettempdir()).glob("solferry-netlab-*"):
-            lab.sh(f"rm -rf {work}")
-    lab.down()
+        clean()
 
 
 if __name__ == "__main__":
