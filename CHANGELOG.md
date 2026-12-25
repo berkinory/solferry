@@ -14,6 +14,7 @@ Written by hand for people using Solferry. Each release's section becomes its Gi
 
 - Commands like `solferry devices` no longer take four seconds when a paired device is off.
 - With its window closed, the desktop app no longer scans the whole network for nearby devices every 20 seconds. It scans again as soon as you open the window or the popover.
+- On desktop, picking hundreds of files no longer makes the Send window slow. Lists of more than eight files scroll on their own, so your devices and the Send button stay in view.
 
 ### Fixed
 

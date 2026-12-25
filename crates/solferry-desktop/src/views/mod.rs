@@ -15,6 +15,7 @@ mod nav;
 mod offers;
 mod onboarding;
 mod pairing;
+mod picked;
 pub mod popover;
 mod queue;
 mod radar;

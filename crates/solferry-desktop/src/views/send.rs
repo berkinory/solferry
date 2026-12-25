@@ -1,55 +1,51 @@
-use std::path::{Path, PathBuf};
+use std::ops::Range;
+use std::path::PathBuf;
 use std::time::Duration;
 
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::{
     Animation, AnimationExt, AnyElement, Context, FontWeight, InteractiveElement, IntoElement,
     ParentElement, SharedString, StatefulInteractiveElement, Styled, Transformation, div,
-    ease_out_quint, percentage, point, px,
+    ease_out_quint, percentage, point, px, uniform_list,
 };
 use rust_i18n::t;
 
 use super::button::Button;
 use super::devices::{self, Row};
 use super::main_view::{MainView, SendPhase};
+use super::picked::Picked;
 use super::{radar, ui};
-use crate::assets::{Glyph, file_glyph, icon};
+use crate::assets::{Glyph, icon};
 use crate::format;
 use crate::service::{Command, Target};
 use crate::state::AppState;
 use crate::theme::{color, palette};
-use crate::tokens::{RADIUS_CONTROL, RADIUS_FIELD, SPACE_LG, SPACE_SM};
+use crate::tokens::{RADIUS_CONTROL, RADIUS_FIELD, SPACE_LG, SPACE_MD, SPACE_SM};
 
 const BUTTON_WIDTH: f32 = 189.0;
+
+const ROW_HEIGHT: f32 = 32.0;
+/// Up to this many files are shown without scrolling.
+const WHOLE_LIST: usize = 8;
+/// Long enough for every row to have come in, even when the window opens slowly.
+const ENTERS_WITHIN: Duration = Duration::from_secs(2);
 
 #[expect(clippy::cast_possible_truncation, reason = "a list position fits in f32")]
 fn fraction(value: usize) -> f32 {
     format::precise(value as u64) as f32
 }
 
-fn file_name(path: &Path) -> String {
-    path.file_name()
-        .map_or_else(|| path.display().to_string(), |name| name.to_string_lossy().into_owned())
-}
-
-fn file_row(index: usize, path: &Path, cx: &mut Context<MainView>) -> AnyElement {
-    let name = file_name(path);
-    let glyph = if path.is_dir() { Glyph::Folder } else { file_glyph(&name) };
-    let size = std::fs::metadata(path)
-        .ok()
-        .filter(std::fs::Metadata::is_file)
-        .map(|meta| format::bytes(meta.len()));
+fn file_row(index: usize, file: &Picked, cx: &mut Context<MainView>) -> AnyElement {
     let danger = color(palette(cx).danger);
-    let step = fraction(index);
-    div()
+    let row = div()
         .flex()
         .items_center()
         .gap(px(SPACE_SM))
-        .h(px(32.))
+        .h(px(ROW_HEIGHT))
         .px(px(SPACE_SM))
-        .child(icon(glyph, 18.).text_color(cx.theme().muted_foreground))
-        .child(ui::text(name).flex_1().min_w_0().truncate())
-        .children(size.map(|size| ui::muted(size, cx)))
+        .child(icon(file.glyph, 18.).text_color(cx.theme().muted_foreground))
+        .child(ui::text(file.name.clone()).flex_1().min_w_0().truncate())
+        .children(file.size.map(|size| ui::muted(format::bytes(size), cx)))
         .child(
             div()
                 .id(SharedString::from(format!("unpick-{index}")))
@@ -62,16 +58,51 @@ fn file_row(index: usize, path: &Path, cx: &mut Context<MainView>) -> AnyElement
                 .hover(|style| style.opacity(0.7))
                 .on_click(cx.listener(move |view, _, _, cx| view.remove_pending(index, cx)))
                 .child(icon(Glyph::Delete, 14.).text_color(danger)),
-        )
-        .with_animation(
-            SharedString::from(format!("file-in-{index}")),
-            Animation::new(Duration::from_millis(320 + 45 * index as u64))
-                .with_easing(ease_out_quint()),
+        );
+    let id = SharedString::from(format!("file-in-{index}"));
+    // A row scrolled into view later is simply there, or scrolling would replay its entrance.
+    if file.staged.elapsed() > ENTERS_WITHIN {
+        row.id(id).into_any_element()
+    } else {
+        let step = index.min(WHOLE_LIST);
+        let (delay, step) = (45 * step as u64, fraction(step));
+        row.with_animation(
+            id,
+            Animation::new(Duration::from_millis(320 + delay)).with_easing(ease_out_quint()),
             move |row, delta| {
                 let shown = ((delta * (1. + step * 0.14)) - step * 0.14).clamp(0., 1.);
                 row.opacity(shown).ml(px((1. - shown) * -14.))
             },
         )
+        .into_any_element()
+    }
+}
+
+/// A long list scrolls on its own and draws only the rows in view, however many files it holds.
+fn file_list(view: &MainView, cx: &mut Context<MainView>) -> AnyElement {
+    let count = view.pending.len();
+    if count <= WHOLE_LIST {
+        let rows: Vec<_> = view
+            .pending
+            .iter()
+            .enumerate()
+            .map(|(index, file)| file_row(index, file, cx))
+            .collect();
+        return div().flex().flex_col().children(rows).into_any_element();
+    }
+    let rows = cx.processor(|view: &mut MainView, range: Range<usize>, _, cx| {
+        range
+            .map(|index| div().w_full().child(file_row(index, &view.pending[index], cx)))
+            .collect::<Vec<_>>()
+    });
+    uniform_list("files", count, rows)
+        .track_scroll(&view.pending_scroll)
+        // The half row hints that there is more. The smallest window still has room for a device.
+        .h(px((fraction(WHOLE_LIST) + 0.5) * ROW_HEIGHT))
+        // Rows slide in from the sheet's padding, so the list reaches over it.
+        .mx(px(-SPACE_MD))
+        .px(px(SPACE_MD))
+        .on_scroll(|_, _, cx| cx.stop_propagation())
         .into_any_element()
 }
 
@@ -182,8 +213,6 @@ pub fn launch(targets: Vec<Target>, paths: Vec<PathBuf>, state: &AppState, cx: &
 
 pub fn sheet(view: &MainView, cx: &mut Context<MainView>) -> AnyElement {
     let (mine, others) = devices::rows(view.state.read(cx));
-    let files: Vec<_> =
-        view.pending.iter().enumerate().map(|(index, path)| file_row(index, path, cx)).collect();
     let targets: Vec<_> = mine.iter().chain(&others).map(|row| target_row(row, view, cx)).collect();
     let well = if targets.is_empty() {
         ui::well(cx).child(radar::scanning(cx))
@@ -193,7 +222,7 @@ pub fn sheet(view: &MainView, cx: &mut Context<MainView>) -> AnyElement {
     let content = div()
         .flex()
         .flex_col()
-        .child(div().flex().flex_col().children(files))
+        .child(file_list(view, cx))
         .child(ui::frame(cx).child(well))
         .child(send_button(view, cx))
         .child(
@@ -204,7 +233,7 @@ pub fn sheet(view: &MainView, cx: &mut Context<MainView>) -> AnyElement {
                     .icon(Glyph::Link)
                     .label(t!("send.share_link"))
                     .on_click(cx.listener(|view, _, _, cx| {
-                        MainView::command(Command::Link(view.pending.clone()), cx);
+                        MainView::command(Command::Link(view.pending_paths()), cx);
                         view.clear_pending(cx);
                     })),
             ),

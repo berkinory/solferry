@@ -9,7 +9,7 @@ use gpui_kit::component::{ActiveTheme, TitleBar};
 use gpui_kit::{
     AnyElement, AppContext, Context, Entity, ExternalPaths, FocusHandle, Focusable, FontWeight,
     Image, InteractiveElement, IntoElement, ParentElement, PathPromptOptions, Render, Styled,
-    Window, div, px,
+    UniformListScrollHandle, Window, div, px,
 };
 use iroh::EndpointId;
 use rust_i18n::t;
@@ -17,6 +17,7 @@ use rust_i18n::t;
 use super::dialog::{self, Dialog};
 use super::keys::{self, AddDevice, Back, ChooseFiles, OpenSettings};
 use super::onboarding::Onboarding;
+use super::picked::Picked;
 use super::{
     confirm, history, home, nav, pairing, relay_limit, relays, send, settings, texts, toast,
     toast_timing,
@@ -52,7 +53,10 @@ pub enum Page {
 pub struct MainView {
     pub state: Entity<AppState>,
     pub page: Page,
-    pub pending: Vec<PathBuf>,
+    pub pending: Vec<Picked>,
+    pub pending_scroll: UniformListScrollHandle,
+    /// Numbers the picked files. Never reused, so a late size can't land on another file.
+    pub picks_made: u64,
     pub selected: HashSet<EndpointId>,
     pub expanded: Option<EndpointId>,
     pub dialog: Option<Dialog>,
@@ -149,6 +153,8 @@ impl MainView {
             state,
             page: Page::Home,
             pending: Vec::new(),
+            pending_scroll: UniformListScrollHandle::new(),
+            picks_made: 0,
             selected: HashSet::new(),
             expanded: None,
             dialog: None,
@@ -266,12 +272,6 @@ impl MainView {
         .detach();
     }
 
-    pub fn stage(&mut self, paths: Vec<PathBuf>, cx: &mut Context<Self>) {
-        self.pending.extend(paths);
-        self.page = Page::Send;
-        cx.notify();
-    }
-
     /// Hands the files over and leaves once the cursor has flown. The pill takes it from there:
     /// it waits for the other device, then shows progress, and a toast says if a send failed.
     pub fn send_selected(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -280,7 +280,7 @@ impl MainView {
         }
         let targets: Vec<Target> =
             self.selected.iter().filter_map(|id| self.targets.get(id).cloned()).collect();
-        super::send::launch(targets, self.pending.clone(), self.state.read(cx), cx);
+        super::send::launch(targets, self.pending_paths(), self.state.read(cx), cx);
         self.send_phase = SendPhase::Flying;
         cx.notify();
         cx.spawn_in(window, async move |view, cx| {
@@ -290,6 +290,10 @@ impl MainView {
             });
         })
         .detach();
+    }
+
+    pub fn pending_paths(&self) -> Vec<PathBuf> {
+        self.pending.iter().map(|file| file.path.clone()).collect()
     }
 
     pub fn clear_pending(&mut self, cx: &mut Context<Self>) {
