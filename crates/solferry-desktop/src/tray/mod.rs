@@ -72,6 +72,11 @@ impl Tray {
         self.icon.set_visible(visible);
     }
 
+    /// Whether the desktop has a place for the icon. Many Linux desktops don't.
+    pub fn has_host(&self) -> bool {
+        self.icon.has_host()
+    }
+
     /// Shows how far the running transfers are, or the plain mark for `None`. A hidden icon is
     /// left alone and redrawn once it shows again.
     pub fn show_progress(&mut self, progress: Option<f32>, visible: bool) {

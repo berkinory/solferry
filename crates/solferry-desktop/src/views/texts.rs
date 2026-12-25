@@ -10,6 +10,7 @@ use rust_i18n::t;
 use super::button::Button;
 use super::links;
 use super::main_view::{MainView, Page};
+use super::sheet::Motion;
 use super::ui;
 use crate::assets::Glyph;
 use crate::copied_image;
@@ -144,6 +145,10 @@ impl MainView {
     }
 
     fn send_text(&mut self, window: &mut Window, cx: &mut Context<MainView>) {
+        // The button is still there while the sheet slides away.
+        if self.sheet_motion == Motion::Falling {
+            return;
+        }
         if let Some((target, image)) = self.texting.clone().zip(self.pasted_image.take()) {
             let (bytes, extension) = (image.bytes.clone(), image.format.extension());
             MainView::command(Command::SendImage { target, bytes, extension }, cx);

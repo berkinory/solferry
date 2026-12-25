@@ -15,6 +15,7 @@ use super::{language, relays, ui, updates};
 use crate::assets::Glyph;
 use crate::login;
 use crate::service::Command;
+use crate::shell::Shell;
 use crate::tokens::{SPACE_MD, SPACE_SM, SPACE_XS};
 
 pub fn load_inputs(view: &MainView, window: &mut Window, cx: &mut Context<MainView>) {
@@ -25,17 +26,14 @@ pub fn load_inputs(view: &MainView, window: &mut Window, cx: &mut Context<MainVi
     super::relay_limit::load(view, window, cx);
 }
 
-pub fn change(view: &MainView, cx: &mut Context<MainView>, edit: impl FnOnce(&mut Config)) {
-    let Some(mut config) = view.state.read(cx).config.clone() else { return };
-    edit(&mut config);
-    MainView::command(Command::Apply(config), cx);
+pub fn change(cx: &Context<MainView>, edit: impl FnOnce(&mut Config) + Send + 'static) {
+    MainView::command(Command::Apply(Box::new(edit)), cx);
 }
 
 pub fn commit_name(view: &MainView, cx: &mut Context<MainView>) {
     let name = view.name_input.read(cx).value().trim().to_owned();
-    let unchanged = view.state.read(cx).config.as_ref().is_none_or(|config| config.name == name);
-    if !name.is_empty() && !unchanged {
-        change(view, cx, |config| config.name = name);
+    if !name.is_empty() {
+        change(cx, |config| config.name = name);
     }
 }
 
@@ -106,8 +104,8 @@ fn choose_folder(cx: &mut Context<MainView>) {
     cx.spawn(async move |view, cx| {
         let Ok(Ok(Some(mut paths))) = chosen.await else { return };
         let Some(path) = paths.pop() else { return };
-        let _ = view.update(cx, |view, cx| {
-            change(view, cx, |config| config.download_dir = path);
+        let _ = view.update(cx, |_, cx| {
+            change(cx, |config| config.download_dir = path);
         });
     })
     .detach();
@@ -132,10 +130,10 @@ fn visibility_section(config: &Config, cx: &mut Context<MainView>) -> AnyElement
                             .large()
                             .checked(found)
                             .accessibility_label(title)
-                            .on_click(cx.listener(move |view, on: &bool, _, cx| {
+                            .on_click(cx.listener(|_, on: &bool, _, cx| {
                                 let chosen =
                                     if *on { Visibility::Everyone } else { Visibility::Hidden };
-                                change(view, cx, |config| config.visibility = chosen);
+                                change(cx, move |config| config.visibility = chosen);
                             })),
                     ),
             ),
@@ -144,7 +142,9 @@ fn visibility_section(config: &Config, cx: &mut Context<MainView>) -> AnyElement
 }
 
 fn tray_section(config: &Config, cx: &mut Context<MainView>) -> AnyElement {
-    let detail = match (config.show_in_tray, cfg!(target_os = "macos")) {
+    // Without a tray to stay in, closing the window quits whatever the switch says.
+    let stays = config.show_in_tray && cx.global::<Shell>().tray.has_host();
+    let detail = match (stays, cfg!(target_os = "macos")) {
         (true, true) => t!("settings.tray.shown_macos"),
         (true, false) => t!("settings.tray.shown"),
         (false, true) => t!("settings.tray.hidden_macos"),

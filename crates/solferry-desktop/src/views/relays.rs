@@ -104,9 +104,9 @@ fn row(url: &str, health: &[RelayHealth], cx: &mut Context<MainView>) -> AnyElem
                 .xs()
                 .icon(Glyph::Delete)
                 .tooltip(t!("relays.remove"))
-                .on_click(cx.listener(move |view, _, _, cx| {
+                .on_click(cx.listener(move |_, _, _, cx| {
                     let removed = removed.clone();
-                    change(view, cx, |config| config.relays.retain(|url| *url != removed));
+                    change(cx, move |config| config.relays.retain(|url| *url != removed));
                 })),
         )
         .into_any_element()
@@ -137,6 +137,6 @@ pub fn add(view: &MainView, window: &mut Window, cx: &mut Context<MainView>) {
             return;
         }
     };
-    change(view, cx, |config| config.add_relay(url, &added));
+    change(cx, move |config| config.add_relay(url, &added));
     view.relay_input.update(cx, |input, cx| input.set_value("", window, cx));
 }

@@ -87,18 +87,7 @@ impl MainView {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let state = cx.global::<Shell>().state.clone();
         super::appearance::follow(&state, window, cx);
-        let mut paired_count = state.read(cx).paired_count;
-        let mut asking = state.read(cx).asking();
-        cx.observe(&state, move |view, state, cx| {
-            let (latest, waiting) = (state.read(cx).paired_count, state.read(cx).asking());
-            if (latest != paired_count || waiting > asking) && view.page != Page::Send {
-                view.page = Page::Home;
-            }
-            (paired_count, asking) = (latest, waiting);
-            toast_timing::track(view, &state, cx);
-            cx.notify();
-        })
-        .detach();
+        Self::follow_state(&state, window, cx);
         let code_input =
             cx.new(|cx| InputState::new(window, cx).placeholder(t!("pairing.code_placeholder")));
         let address_input = cx.new(|cx| InputState::new(window, cx).placeholder("192.168.1.20"));
@@ -181,6 +170,44 @@ impl MainView {
         }
     }
 
+    /// Shows what asks for an answer, and hands the keys to whatever sheet comes up for it.
+    fn follow_state(state: &Entity<AppState>, window: &mut Window, cx: &mut Context<Self>) {
+        let mut paired_count = state.read(cx).paired_count;
+        let mut asking = state.read(cx).asking();
+        let mut covered = false;
+        let mut typing = None;
+        cx.observe_in(state, window, move |view, state, window, cx| {
+            let (latest, waiting) = (state.read(cx).paired_count, state.read(cx).asking());
+            let covering = state.read(cx).covering();
+            if (latest != paired_count || waiting > asking)
+                && !matches!(view.page, Page::Send | Page::Text)
+            {
+                view.page = Page::Home;
+                if !state.read(cx).onboarding() {
+                    view.focus.focus(window, cx);
+                }
+            }
+            // A field that was being typed in is off the screen while a sheet covers it, and keys
+            // would go nowhere. It gets them back if it is there again afterwards.
+            if covering && !covered {
+                typing = window.focused(cx).map(|field| (view.page, field));
+                view.focus.focus(window, cx);
+            } else if covered
+                && !covering
+                && let Some((page, field)) = typing.take()
+                && page == view.page
+                && view.focus.is_focused(window)
+            {
+                field.focus(window, cx);
+            }
+            covered = covering;
+            (paired_count, asking) = (latest, waiting);
+            toast_timing::track(view, &state, cx);
+            cx.notify();
+        })
+        .detach();
+    }
+
     pub fn command(command: Command, cx: &Context<Self>) {
         cx.global::<Shell>().service.send(command);
     }
@@ -234,10 +261,26 @@ impl MainView {
     fn back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.dialog.take().is_some() {
             cx.notify();
-        } else if matches!(self.page, Page::Send | Page::Pair | Page::Text) {
-            self.dismiss(Self::leave_page, window, cx);
+        } else if let Some(close) = self.closes_sheet(cx) {
+            self.dismiss(close, window, cx);
         } else if self.page != Page::Home {
             self.leave_page(window, cx);
+        }
+    }
+
+    /// What closing the sheet in front does, in the order `render` picks the sheet.
+    fn closes_sheet(&self, cx: &Context<Self>) -> Option<super::sheet::Close> {
+        let state = self.state.read(cx);
+        if !state.pairing_prompts.is_empty() {
+            Some(Self::decline_first_pairing)
+        } else if state.pairing_code.is_some() {
+            Some(Self::stop_comparing)
+        } else if state.link.is_some() {
+            Some(super::link::close)
+        } else if matches!(self.page, Page::Send | Page::Pair | Page::Text) {
+            Some(Self::leave_page)
+        } else {
+            None
         }
     }
 

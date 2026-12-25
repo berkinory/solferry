@@ -13,6 +13,10 @@ impl Tray {
         tray
     }
 
+    pub fn has_host(&self) -> bool {
+        self.0.is_some()
+    }
+
     pub fn set_visible(&self, visible: bool) {
         if let Some(icon) = &self.0
             && let Err(error) = icon.set_visible(visible)

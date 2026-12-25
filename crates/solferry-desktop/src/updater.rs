@@ -260,7 +260,9 @@ impl Updater {
                     self.report(Status::Downloading { version: version.clone(), percent });
                 }
             })
-            .await?;
+            .await
+            // Also for a check in the background, which would leave the percentage standing.
+            .inspect_err(|_| self.report(Status::Failed))?;
         }
         *self.staged.lock().unwrap_or_else(PoisonError::into_inner) = Some((payload, target));
         Ok(Status::Ready { version })

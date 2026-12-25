@@ -37,6 +37,17 @@ Written by hand for people using Solferry. Each release's section becomes its Gi
 - On Android, changing the language or appearance keeps the files you were about to send and the tab you were on, and files you already sent no longer come back, also when you reopen the app from the recent apps.
 - On Android, a send that couldn't be queued no longer breaks an earlier queued send of the same file.
 - On Android, questions left in the notifications after the app was closed go away when it starts again.
+- On desktop, clicking inside a sheet no longer closes it. Picking a device, taking a file off the list or clicking into the text field could close the Send window and drop the files, and clicking the code of a pairing request declined it.
+- On desktop, settings changed right after each other are all kept. Before, removing two relays in a row could bring the first one back, and a switch could jump back.
+- On desktop, a setting or a block that can't be saved says so.
+- On desktop, an incoming offer or pairing request no longer closes the window where you are writing a text.
+- On desktop, Escape closes the pairing request or link in front. Before, it cleared the files you were about to send behind it, or did nothing while you were writing a text.
+- On desktop, blocking a device works when it has already gone away.
+- On desktop, double-clicking Send in the text window sends the text once.
+- On desktop, a background update download that breaks off says it failed instead of standing still at a percentage.
+- On Linux desktops without a tray, closing the window quits Solferry instead of leaving it running out of sight, so it no longer receives or delivers queued files there with the window closed. Running transfers finish first, also when you turned the tray icon off. A tray that starts after Solferry now gets its icon.
+- On desktop, a received transfer that finished after its sender disappeared and sent the files again no longer shows as still receiving or reconnecting.
+- On phones, a browser link stops when Solferry restarts its connection, such as after a change in the settings. Before, it looked live but what browsers sent didn't show up.
 - Updated the JSON library to a version with security fixes.
 - On iPhone, a send with a file that can't be opened now stops and says so. Before, the other files went out and the missing one wasn't mentioned.
 - On iPhone, photos that can't be loaded from the library are no longer left out without a message.

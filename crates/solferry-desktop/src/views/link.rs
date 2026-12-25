@@ -1,4 +1,6 @@
-use gpui_kit::{AnyElement, ClipboardItem, Context, IntoElement, ParentElement, Styled, div, px};
+use gpui_kit::{
+    AnyElement, ClipboardItem, Context, IntoElement, ParentElement, Styled, Window, div, px,
+};
 use rust_i18n::t;
 
 use super::button::Button;
@@ -46,7 +48,7 @@ pub fn sheet(view: &MainView, link: &LinkView, cx: &mut Context<MainView>) -> An
     });
     let stop = Button::new("stop-link").danger().label(t!("link.stop")).on_click(cx.listener(
         |view, _, window, cx| {
-            view.dismiss(|_, _, cx| MainView::command(Command::StopLink, cx), window, cx);
+            view.dismiss(close, window, cx);
         },
     ));
     let content = div()
@@ -57,13 +59,11 @@ pub fn sheet(view: &MainView, link: &LinkView, cx: &mut Context<MainView>) -> An
         .children(received)
         .child(div().flex().justify_center().pt(px(SPACE_SM)).child(stop));
     let title = if link.receiving { t!("link.receive_title") } else { t!("link.share_title") };
-    super::sheet::present(
-        view,
-        title,
-        content,
-        |_, _, cx| MainView::command(Command::StopLink, cx),
-        cx,
-    )
+    super::sheet::present(view, title, content, close, cx)
+}
+
+pub fn close(_: &mut MainView, _: &mut Window, cx: &mut Context<MainView>) {
+    MainView::command(Command::StopLink, cx);
 }
 
 /// Text a browser sent, a few lines of it, with a way to copy all of it.
