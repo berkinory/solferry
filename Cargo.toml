@@ -98,15 +98,18 @@ missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 module_name_repetitions = "allow"
 
+# For local optimized builds, which nothing publishes: a rebuild recompiles only what changed.
 [profile.release]
-lto = "thin"
-codegen-units = 1
+codegen-units = 16
+incremental = true
 strip = true
 
-# What gets published. Slower to build than release, smaller and faster to run.
+# What gets published. Much slower to build than release, smaller and faster to run.
 [profile.dist]
 inherits = "release"
 lto = "fat"
+codegen-units = 1
+incremental = false
 
 # iroh-mdns only sends on the default route's interface, which misses a phone's own hotspot.
 # vendor/iroh-mdns-address-lookup/PATCH.md says what changed. Drop this once upstream has it.
