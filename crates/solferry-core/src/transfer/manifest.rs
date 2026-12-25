@@ -134,7 +134,7 @@ fn free_name(name: &str, taken: &mut HashSet<String>) -> String {
     free
 }
 
-fn modified_ms(metadata: &std::fs::Metadata) -> u64 {
+pub(super) fn modified_ms(metadata: &std::fs::Metadata) -> u64 {
     metadata
         .modified()
         .ok()

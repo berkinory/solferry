@@ -142,14 +142,14 @@ async fn serve(shared: &Arc<Shared>, connection: &Connection) -> Result<()> {
         return Err(Error::InvalidOffer("path leaves the destination".to_owned()));
     }
     let staging = Staging::open(&destination, peer, id)?;
-    let progress = staging.progress(&offer.entries);
+    let held = staging.held(&destination, &offer.entries, &targets, accepted::GRACE)?;
     let bytes: u64 = offer.entries.iter().map(|entry| entry.size).sum();
-    let resumed = segments::total(&progress);
+    let resumed = segments::total(&held.progress);
     if !has_room(&destination, bytes - resumed) {
         refuse(connection, &mut send, Decision::NoSpace).await?;
         return Err(Error::NoSpace);
     }
-    accept(&mut send, segments::flatten(&progress)).await?;
+    accept(&mut send, segments::flatten(&held.progress)).await?;
     let since = shared.accepted().hold(key, id, destination.clone());
 
     let files = offer.entries.iter().filter(|entry| !entry.is_dir).count();
@@ -167,13 +167,8 @@ async fn serve(shared: &Arc<Shared>, connection: &Connection) -> Result<()> {
     });
     let tracked = shared.track(id, connection);
     let meter = Arc::new(Meter::start(id, resumed, bytes, shared.events.clone()));
-    let plan = Plan {
-        destination: destination.clone(),
-        entries: offer.entries,
-        targets,
-        progress,
-        staging,
-    };
+    let plan =
+        Plan { destination: destination.clone(), entries: offer.entries, targets, held, staging };
     let throttle = shared.relay_limit.receiving(connection);
     let result = tokio::select! {
         result = receiver::run(connection, &mut send, plan, meter, throttle) => result,

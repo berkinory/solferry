@@ -68,8 +68,10 @@ async fn delivers_a_directory_tree_intact() {
     fs::write(root.join("zero.txt"), b"").unwrap();
 
     let destination = receiver.data.join("inbox");
+    let mut events = receiver.node.events();
     accept_all(receiver.offers, destination.clone());
     let report = sender.node.send(receiver.node.addr(), vec![root.clone()]).await.unwrap();
+    wait_for(&mut events, |event| matches!(event, Event::Completed { .. })).await;
 
     assert_eq!(report.resumed_bytes, 0);
     assert_eq!(
@@ -108,6 +110,41 @@ async fn resumes_after_the_receiver_restarts() {
 
     assert!(report.resumed_bytes > 0, "resumed {} bytes", report.resumed_bytes);
     assert_eq!(fs::read(&file).unwrap(), fs::read(destination.join("movie.bin")).unwrap());
+}
+
+/// A file where a folder has to go stops delivery halfway, which leaves the same as a crash there.
+#[tokio::test(flavor = "multi_thread")]
+async fn files_already_in_place_are_not_delivered_twice() {
+    let sender = peer("sender", Visibility::Everyone).await;
+    let receiver = peer("receiver", Visibility::Everyone).await;
+    let source = TempDir::new().unwrap();
+    let root = source.path().join("album");
+    fs::create_dir_all(root.join("nested")).unwrap();
+    for name in ["edited.txt", "kept.txt", "nested/last.txt"] {
+        fs::write(root.join(name), name).unwrap();
+    }
+    fs::write(root.join("empty.txt"), b"").unwrap();
+    let album = receiver.data.join("inbox/album");
+    fs::create_dir_all(&album).unwrap();
+    fs::write(album.join("nested"), b"in the way").unwrap();
+
+    accept_all(receiver.offers, receiver.data.join("inbox"));
+    let failed = sender.node.send(receiver.node.addr(), vec![root.clone()]).await;
+    assert!(matches!(failed, Err(Error::DeliveryFailed)), "{failed:?}");
+    assert!(album.join("kept.txt").exists());
+    fs::remove_file(album.join("nested")).unwrap();
+    fs::write(album.join("edited.txt"), b"the user's own words").unwrap();
+    sender.node.send(receiver.node.addr(), vec![root]).await.unwrap();
+
+    let mut names: Vec<_> = fs::read_dir(&album)
+        .unwrap()
+        .map(|item| item.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["edited (1).txt", "edited.txt", "empty.txt", "kept.txt", "nested"]);
+    assert_eq!(fs::read(album.join("edited.txt")).unwrap(), b"the user's own words");
+    assert_eq!(fs::read(album.join("edited (1).txt")).unwrap(), b"edited.txt");
+    assert_eq!(fs::read(album.join("nested/last.txt")).unwrap(), b"nested/last.txt");
 }
 
 async fn wait_for_progress(events: &mut tokio::sync::broadcast::Receiver<Event>, bytes: u64) {
