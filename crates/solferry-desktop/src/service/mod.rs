@@ -82,6 +82,8 @@ pub enum Command {
     Apply(Config),
     /// Starts the node again with the settings it has.
     Restart,
+    /// Whether any window is open, the popover included.
+    OnScreen(bool),
     CheckForUpdates,
     InstallUpdate,
     SetCheckUpdates(bool),
@@ -193,6 +195,7 @@ struct Session {
 
 async fn start(
     data_dir: &Path,
+    on_screen: bool,
     restarts: &UnboundedSender<Command>,
     updates: &UnboundedSender<Update>,
     pending: &Pending,
@@ -220,6 +223,7 @@ async fn start(
     let _ = updates.unbounded_send(Update::History(node.history()));
     let _ = updates.unbounded_send(Update::Queue(node.queued()));
 
+    node.set_on_screen(on_screen);
     let mut tasks = Vec::new();
     tasks.push(watch::forward_events(node.clone(), updates.clone()));
 
@@ -308,7 +312,8 @@ async fn run(
 ) {
     let pending: Pending = Arc::default();
     let pairing: PendingPairings = Arc::default();
-    let mut session = start(&data_dir, &restarts, &updates, &pending, &pairing).await;
+    let mut on_screen = true;
+    let mut session = start(&data_dir, on_screen, &restarts, &updates, &pending, &pairing).await;
     let mut link: Option<Link> = None;
     let releases = Updater::new(data_dir.clone(), updates.clone());
     releases.follow();
@@ -351,7 +356,14 @@ async fn run(
                 {
                     let _ = updates.unbounded_send(Update::StartFailed(error));
                 }
-                session = start(&data_dir, &restarts, &updates, &pending, &pairing).await;
+                session =
+                    start(&data_dir, on_screen, &restarts, &updates, &pending, &pairing).await;
+            }
+            Command::OnScreen(shown) => {
+                on_screen = shown;
+                if let Some(active) = &session {
+                    active.node.set_on_screen(shown);
+                }
             }
             Command::AnswerPairing { key, accept } => {
                 let Some(request) = pairing.lock().await.remove(&key) else { continue };

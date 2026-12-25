@@ -90,6 +90,8 @@ impl Node {
         let mut events = mdns.subscribe().await;
         let mut scan =
             tokio::time::interval_at(tokio::time::Instant::now() + FIRST_SCAN_AFTER, SCAN_EVERY);
+        let mut on_screen = self.shared.on_screen.subscribe();
+        let mut shown = *on_screen.borrow_and_update();
         let mut typed = self.shared.addresses.subscribe();
         let mut probing = FuturesUnordered::new();
         let mut announced: HashMap<EndpointId, NearbyDevice> = HashMap::new();
@@ -118,7 +120,14 @@ impl Node {
                     Some(_) => continue,
                     None => return,
                 },
-                _ = scan.tick() => {
+                Ok(()) = on_screen.changed() => {
+                    shown = *on_screen.borrow_and_update();
+                    if shown {
+                        scan.reset_immediately();
+                    }
+                    continue;
+                }
+                _ = scan.tick(), if shown => {
                     // Asking every host is only worth it while mDNS misses someone: it finds
                     // nobody, or not a paired device, as when multicast stops between a
                     // router's 2.4 and 5 GHz bands.

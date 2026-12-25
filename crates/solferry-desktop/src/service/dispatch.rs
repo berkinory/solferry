@@ -84,6 +84,7 @@ pub(super) fn dispatch(
             | Command::BlockOffer(_)
             | Command::Apply(_)
             | Command::Restart
+            | Command::OnScreen(_)
             | Command::CheckForUpdates
             | Command::InstallUpdate
             | Command::SetCheckUpdates(_)
