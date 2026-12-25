@@ -9,6 +9,7 @@ class SolferryApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Notifier.createChannels(this)
+        Notifier.dropLeftoverAsks(this)
         engine = Engine(this)
     }
 }

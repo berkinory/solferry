@@ -1,5 +1,6 @@
 package app.solferry
 
+import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
@@ -60,26 +61,37 @@ object Exporter {
 
     private fun moveToDownloads(context: Context, path: String, file: File): Uri? {
         val relative = listOf(Environment.DIRECTORY_DOWNLOADS, "Solferry", path).filter { it.isNotEmpty() }.joinToString("/")
-        val values = ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, file.name)
-            put(MediaStore.Downloads.RELATIVE_PATH, relative)
-            put(MediaStore.Downloads.IS_PENDING, 1)
-        }
         val resolver = context.contentResolver
-        val target = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return null
-        val copied = copy(context, file, target)
-        if (copied) {
-            resolver.update(target, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
-            file.delete()
-        } else {
-            resolver.delete(target, null, null)
+        for (name in listOf(file.name, spareName(file))) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, name)
+                put(MediaStore.Downloads.RELATIVE_PATH, relative)
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val target = runCatching { resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) }.getOrNull() ?: continue
+            val copied = copy(context, file, target)
+            if (copied && publish(resolver, target)) {
+                file.delete()
+                return target
+            }
+            runCatching { resolver.delete(target, null, null) }
+            if (!copied) return null
         }
-        return target.takeIf { copied }
+        return null
     }
+
+    /** Android numbers files of the same name up to 31 and refuses the next one. */
+    private fun spareName(file: File) =
+        "${file.nameWithoutExtension} ${System.currentTimeMillis()}" + file.extension.let { if (it.isEmpty()) "" else ".$it" }
+
+    private fun publish(resolver: ContentResolver, target: Uri) = runCatching {
+        resolver.update(target, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null) > 0
+    }.getOrDefault(false)
 
     private fun moveInto(context: Context, folder: SaveFolder, path: String, file: File, folders: MutableMap<String, Uri>): Uri? {
         val resolver = context.contentResolver
-        val target = folder.create(resolver, path, file.name, folders) ?: return null
+        val target = folder.create(resolver, path, file.name, folders)
+            ?: folder.create(resolver, path, spareName(file), folders) ?: return null
         prefs(context).edit(commit = true) { putString(UNFINISHED, target.toString()) }
         val copied = copy(context, file, target)
         if (copied) file.delete() else runCatching { DocumentsContract.deleteDocument(resolver, target) }

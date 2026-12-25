@@ -84,6 +84,12 @@ object Notifier {
 
     fun settlePairing(context: Context, key: ULong) = NotificationManagerCompat.from(context).cancel(PAIRING, key.toInt())
 
+    /** Questions a killed process left behind. Keys start over with each process, so an old answer could reach a new question. */
+    fun dropLeftoverAsks(context: Context) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.activeNotifications.filter { it.tag == OFFER || it.tag == PAIRING }.forEach { manager.cancel(it.tag, it.id) }
+    }
+
     fun text(context: Context, name: String, copied: Boolean) =
         show(context, context.getString(R.string.text_from, name), context.getString(if (copied) R.string.notify_text_copied else R.string.notify_text_open))
 

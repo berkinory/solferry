@@ -1,11 +1,13 @@
 use std::fs::{self, File, FileTimes};
-use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
+use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, UNIX_EPOCH};
 
 use bytes::Bytes;
 use iroh::EndpointId;
+use rand::Rng;
 use solferry_proto::Entry;
 use tokio::sync::mpsc;
 
@@ -33,7 +35,7 @@ impl Staging {
         let parent = destination.join(PARTIAL_DIR);
         let owner = blake3::Hasher::new().update(peer.as_bytes()).update(&id.0).finalize();
         let root = parent.join(owner.to_hex().as_str());
-        fs::create_dir_all(&root).at(&root)?;
+        create_root(&root).at(&root)?;
         Ok(Self { root })
     }
 
@@ -89,10 +91,9 @@ impl Staging {
             if let Some(parent) = target.parent() {
                 fs::create_dir_all(parent).at(parent)?;
             }
-            let target = free_path(target);
             let part = self.part(index);
             restore_modified(&part, entry.modified_ms);
-            fs::rename(&part, &target).at(&target)?;
+            let target = move_free(&part, target.clone()).at(&target)?;
             mark_downloaded(&target);
             delivered.push(target);
         }
@@ -102,6 +103,56 @@ impl Staging {
         }
         Ok(delivered)
     }
+}
+
+/// A file a browser is uploading. Dropping it removes what has arrived, unless it finished.
+#[derive(Debug)]
+pub(crate) struct Upload {
+    root: PathBuf,
+}
+
+impl Upload {
+    pub(crate) fn open(destination: &Path) -> io::Result<(Self, File)> {
+        let mut id = [0; 16];
+        rand::rng().fill_bytes(&mut id);
+        let upload = Self { root: destination.join(PARTIAL_DIR).join(hex::encode(id)) };
+        create_root(&upload.root)?;
+        let file = File::create(upload.part())?;
+        Ok((upload, file))
+    }
+
+    /// Moves the complete file to `target`, or beside it when that name is taken.
+    pub(crate) fn finish(self, target: PathBuf) -> io::Result<PathBuf> {
+        move_free(&self.part(), target)
+    }
+
+    fn part(&self) -> PathBuf {
+        self.root.join("0")
+    }
+}
+
+impl Drop for Upload {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.root);
+        if let Some(parent) = self.root.parent() {
+            let _ = fs::remove_dir(parent);
+        }
+    }
+}
+
+/// Tries twice, since a transfer that ends can remove the shared parent just before `root` goes in.
+fn create_root(root: &Path) -> io::Result<()> {
+    fs::create_dir_all(root).or_else(|_| fs::create_dir_all(root))
+}
+
+/// One at a time, or two files ending together could pick the same free name and one would
+/// replace the other.
+fn move_free(part: &Path, target: PathBuf) -> io::Result<PathBuf> {
+    static MOVING: Mutex<()> = Mutex::new(());
+    let _moving = MOVING.lock().unwrap_or_else(PoisonError::into_inner);
+    let target = free_path(target);
+    fs::rename(part, &target)?;
+    Ok(target)
 }
 
 /// Removes partial transfers nobody resumed within a week, then the folder if it is left empty.
@@ -136,7 +187,7 @@ fn restore_modified(path: &Path, modified_ms: u64) {
     }
 }
 
-pub(crate) fn free_path(target: PathBuf) -> PathBuf {
+fn free_path(target: PathBuf) -> PathBuf {
     if !target.exists() {
         return target;
     }

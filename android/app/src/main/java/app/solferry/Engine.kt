@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.update
 import uniffi.solferry_ffi.HistoryEntry
 import uniffi.solferry_ffi.Listener
 import uniffi.solferry_ffi.Problem
+import uniffi.solferry_ffi.QueueEntry
 import uniffi.solferry_ffi.QueueResult
 import uniffi.solferry_ffi.QueuedFile
 import uniffi.solferry_ffi.Reach
@@ -234,19 +235,24 @@ class Engine(private val context: Context) : Listener {
         }
         val files = kept.filterNotNull()
         if (files.size == uris.size) return@thread bridge.queueFiles(peer, files)
-        files.forEach { QueueSources.release(context, it.reference) }
+        release(files.map { it.reference }, state.value.queue)
         mutable.update { it.toast(Tone.Error, context.getString(R.string.error_open_file)) }
     }
 
     /** Lets go of what only this send still held, and tells the sender how it went if they aren't looking. */
     private fun settleQueued(settled: Update.QueueSettled) {
-        val others = state.value.queue.filter { it.id != settled.id }.flatMap { it.references }.toSet()
-        settled.references.filter { it !in others }.forEach { QueueSources.release(context, it) }
+        release(settled.references, state.value.queue.filter { it.id != settled.id })
         when (val result = settled.result) {
             is QueueResult.Delivered -> Notifier.queueDelivered(context, settled.label, settled.name)
             is QueueResult.Failed -> Notifier.queueFailed(context, result.problem.title)
             is QueueResult.Dropped -> {}
         }
+    }
+
+    /** Sends of the same document share one grant, so what [others] still need stays. */
+    private fun release(references: List<String>, others: List<QueueEntry>) {
+        val needed = others.flatMap { it.references }.toSet()
+        references.filter { it !in needed }.forEach { QueueSources.release(context, it) }
     }
 
     fun shareLink(uris: List<Uri>) {

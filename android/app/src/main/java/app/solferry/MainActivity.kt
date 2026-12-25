@@ -19,10 +19,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.IntentCompat
+import androidx.core.os.BundleCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -62,6 +65,7 @@ import uniffi.solferry_ffi.setLocale
 private enum class Screen { Home, History, Settings }
 
 private const val PRESENCE_EVERY_MS = 3_000L
+private const val SHARED = "shared"
 
 class MainActivity : ComponentActivity() {
     private var shared by mutableStateOf<List<Uri>>(emptyList())
@@ -82,7 +86,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // A language change recreates the activity, so the core's texts follow the app's language from here.
         setLocale(resources.configuration.locales[0].toLanguageTag())
-        shared = sharedUris(intent)
+        shared = when {
+            savedInstanceState != null -> BundleCompat.getParcelableArrayList(savedInstanceState, SHARED, Uri::class.java).orEmpty()
+            // Reopening the app from Recents delivers the share it was first opened with again.
+            intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0 -> emptyList()
+            else -> sharedUris(intent)
+        }
         val engine = (application as SolferryApp).engine
         engine.resumeStandby()
         lifecycleScope.launch {
@@ -108,13 +117,13 @@ class MainActivity : ComponentActivity() {
                     OnboardingScreen(state, engine) { onboarded = true }
                     return@SolferryTheme
                 }
-                LaunchedEffect(state.pairedCount) {
+                OnChange(state.pairedCount) {
                     if (state.pairedCount > 0 && shared.isEmpty()) {
                         pairing = false
                         screen = Screen.Home
                     }
                 }
-                LaunchedEffect(state.offers.size + state.pairings.size) {
+                OnChange(state.offers.size + state.pairings.size) {
                     if ((state.offers.isNotEmpty() || state.pairings.isNotEmpty()) && shared.isEmpty()) screen = Screen.Home
                 }
                 BackHandler(enabled = screen != Screen.Home) { screen = Screen.Home }
@@ -177,6 +186,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putParcelableArrayList(SHARED, ArrayList(shared))
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         sharedUris(intent).takeIf { it.isNotEmpty() }?.let { shared = it }
@@ -187,5 +201,17 @@ class MainActivity : ComponentActivity() {
         Intent.ACTION_SEND_MULTIPLE ->
             IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
         else -> emptyList()
+    }
+}
+
+/** Runs [action] when [value] changes, but not again when a language or appearance change recreates the activity. */
+@Composable
+private fun OnChange(value: Int, action: () -> Unit) {
+    var seen by rememberSaveable { mutableIntStateOf(value) }
+    LaunchedEffect(value) {
+        if (value != seen) {
+            seen = value
+            action()
+        }
     }
 }

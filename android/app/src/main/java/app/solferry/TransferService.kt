@@ -15,6 +15,7 @@ class TransferService : Service() {
         val percent = intent?.getIntExtra(PERCENT, 0) ?: 0
         val notification = Notifier.progress(this, count, percent)
         ServiceCompat.startForeground(this, ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        if (Keepalive.serviceStarted()) stopSelf()
         return START_NOT_STICKY
     }
 

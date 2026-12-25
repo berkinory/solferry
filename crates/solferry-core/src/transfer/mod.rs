@@ -19,8 +19,7 @@ pub(crate) use preview::{draw as draw_previews, items as offer_items};
 pub(crate) use session::{
     exchange_hello, remote_failure, transfer_label, validate_offer, within_handshake,
 };
-pub(crate) use staging::free_path;
-pub(crate) use staging::{Staging, prune_abandoned};
+pub(crate) use staging::{Staging, Upload, prune_abandoned};
 pub(crate) use throttle::{RelayLimit, Throttle};
 
 const CHUNK_SIZE: usize = 1024 * 1024;
