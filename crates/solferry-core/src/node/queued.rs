@@ -174,7 +174,7 @@ impl Node {
 /// Probes the device once, then delivers its sends oldest first while it takes them.
 async fn deliver_to(node: Node, peer: EndpointId, reopen: Reopen) {
     let Some(device) = node.shared.trust().get(&peer).cloned() else { return };
-    if !presence::answers(&node.shared.endpoint, device.addr()).await {
+    if !presence::answers(&node.shared, &device).await {
         return;
     }
     loop {
