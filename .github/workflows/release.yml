@@ -72,6 +72,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.target }}
+          # No other tag can read a cache saved by this one, see ci.yml.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - if: runner.os == 'Linux'
         run: |
@@ -169,6 +171,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: android
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
