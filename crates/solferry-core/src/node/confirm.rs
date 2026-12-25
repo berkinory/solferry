@@ -125,7 +125,7 @@ impl Node {
     }
 }
 
-fn refused(connection: &Connection, error: Error) -> Error {
+pub(super) fn refused(connection: &Connection, error: Error) -> Error {
     match remote_failure(connection, error) {
         Error::NotPaired => Error::PairingRefused,
         other => other,

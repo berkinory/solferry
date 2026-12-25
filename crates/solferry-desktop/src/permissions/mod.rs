@@ -52,12 +52,7 @@ pub fn status(permission: Permission) -> oneshot::Receiver<Status> {
 
 /// Shows the system's prompt, which only macOS has, and answers with what the person chose.
 #[cfg(target_os = "macos")]
-pub fn ask(permission: Permission) -> oneshot::Receiver<Status> {
-    match permission {
-        Permission::Notifications => macos::ask_notifications(),
-        Permission::LocalNetwork => status(permission),
-    }
-}
+pub use macos::ask_notifications;
 
 /// The page of the system settings where this permission is changed.
 pub fn settings_url(permission: Permission) -> &'static str {

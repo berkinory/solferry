@@ -11,7 +11,7 @@ use solferry_proto::{
     ALPN_PAIR, Finalized, PairReply, PairRequest, Ticket, close, read_small_frame, write_frame,
 };
 
-use super::confirm::answer;
+use super::confirm::{answer, refused};
 use super::{Node, Shared};
 use crate::Platform;
 use crate::error::{Error, Result};
@@ -20,7 +20,7 @@ use crate::platform::current_code;
 use crate::relay::RelayLink;
 use crate::route::shareable_addrs;
 use crate::transfer::paths::clean_label;
-use crate::transfer::{remote_failure, within_handshake};
+use crate::transfer::within_handshake;
 use crate::trust::Device;
 
 const INVITE_PREFIX: &str = "sf1";
@@ -102,15 +102,9 @@ impl Node {
         let (mut send, mut recv) = connection.open_bi().await.map_err(|_| Error::ConnectionLost)?;
         let request = PairRequest { secret: ticket.secret, ..request_from(&self.shared, &relays) };
         write_frame(&mut send, &request).await?;
-        let reply: PairReply = match read_small_frame(&mut recv).await {
-            Ok(reply) => reply,
-            Err(error) => {
-                return Err(match remote_failure(&connection, error.into()) {
-                    Error::NotPaired => Error::PairingRefused,
-                    other => other,
-                });
-            }
-        };
+        let reply: PairReply = read_small_frame(&mut recv)
+            .await
+            .map_err(|error| refused(&connection, error.into()))?;
         if !reply.accepted {
             return Err(Error::PairingRefused);
         }

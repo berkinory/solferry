@@ -95,7 +95,7 @@ fn row(
         Some(Status::NotAsked) => {
             let state = state.clone();
             Some(Button::new(id).xs().primary().label(t!("permissions.allow")).on_click(
-                move |_, _, cx| follow(&state, permission, permissions::ask(permission), cx),
+                move |_, _, cx| follow(&state, permission, permissions::ask_notifications(), cx),
             ))
         }
         _ => Some(
