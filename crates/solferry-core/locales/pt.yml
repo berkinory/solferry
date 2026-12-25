@@ -56,11 +56,11 @@ explain:
     title: "Um arquivo mudou durante o envio"
     next: "Espere o arquivo parar de mudar e tente de novo."
   unsupported_name:
-    title: "Nome de arquivo incompatível"
+    title: "Nome de arquivo incompatível: %{name}"
     next: "Renomeie o arquivo e tente de novo."
   nothing_to_send:
     title: "Nada para enviar"
-    next: "Escolha pelo menos um arquivo. Atalhos e links simbólicos são ignorados."
+    next: "Escolha pelo menos um arquivo."
   hash_mismatch:
     title: "Dados corrompidos detectados"
     next: "A cópia corrompida foi descartada. Envie de novo."

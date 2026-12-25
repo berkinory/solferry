@@ -56,11 +56,11 @@ explain:
     title: "发送过程中文件有改动"
     next: "请等文件不再变化后再试。"
   unsupported_name:
-    title: "有文件名无法发送"
+    title: "有文件名无法发送：%{name}"
     next: "请重命名该文件后再试。"
   nothing_to_send:
     title: "没有可发送的内容"
-    next: "请至少选择一个文件。快捷方式和链接不会发送。"
+    next: "请至少选择一个文件。"
   hash_mismatch:
     title: "检测到数据损坏"
     next: "已丢弃损坏的数据，请重新发送。"

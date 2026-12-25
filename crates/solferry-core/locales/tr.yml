@@ -56,11 +56,11 @@ explain:
     title: "Gönderilirken bir dosya değişti"
     next: "Dosyadaki değişiklikler bitince tekrar dene."
   unsupported_name:
-    title: "Bir dosya adı desteklenmiyor"
+    title: "Bir dosya adı desteklenmiyor: %{name}"
     next: "Dosyayı yeniden adlandırıp tekrar dene."
   nothing_to_send:
     title: "Gönderilecek bir şey yok"
-    next: "En az bir dosya seç. Kısayollar ve sembolik bağlantılar gönderilmez."
+    next: "En az bir dosya seç."
   hash_mismatch:
     title: "Bozuk veri tespit edildi"
     next: "Hatalı kopya silindi. Tekrar gönder."

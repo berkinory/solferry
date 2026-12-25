@@ -28,6 +28,7 @@ use crate::node::text::MAX_TEXT_LEN;
 use crate::route;
 use crate::transfer::Upload;
 use crate::transfer::paths::sanitize;
+use crate::transfer::quarantine::mark_downloaded;
 
 /// A stable port next to the one transfers use, so a firewall rule can name it.
 const PORT: u16 = 53320;
@@ -202,6 +203,7 @@ async fn upload(state: &State, folder: &Path, name: &str, mut body: Incoming) ->
     };
     match written.await {
         Ok((target, bytes)) => {
+            mark_downloaded(&target);
             let name = target.file_name().unwrap_or_default().to_string_lossy().into_owned();
             let _ = state.events.send(Event::LinkReceived { name, bytes });
             plain(StatusCode::CREATED, "Saved")

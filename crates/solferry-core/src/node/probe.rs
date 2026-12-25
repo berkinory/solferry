@@ -127,7 +127,8 @@ async fn ask_group(
             let _ = socket.send_to(QUESTION, (*target, PORT)).await;
         }
         while answered.len() < targets.len() {
-            let Ok((length, from)) = socket.recv_from(&mut buffer).await else { return };
+            // Windows reports a host that refused the question here, while others may still answer.
+            let Ok((length, from)) = socket.recv_from(&mut buffer).await else { continue };
             let Some((id, addr, name)) = parse_answer(&buffer[..length], from) else { continue };
             if id != shared.endpoint.id() && answered.insert(from.ip()) {
                 let (platform, name) = crate::platform::split_label(&name);

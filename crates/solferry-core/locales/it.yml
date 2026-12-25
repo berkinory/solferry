@@ -56,11 +56,11 @@ explain:
     title: "Un file è cambiato durante l'invio"
     next: "Attendi che il file smetta di cambiare e riprova."
   unsupported_name:
-    title: "Nome di file non supportato"
+    title: "Nome di file non supportato: %{name}"
     next: "Rinomina il file e riprova."
   nothing_to_send:
     title: "Niente da inviare"
-    next: "Scegli almeno un file. Collegamenti e link simbolici vengono ignorati."
+    next: "Scegli almeno un file."
   hash_mismatch:
     title: "Rilevati dati danneggiati"
     next: "La copia danneggiata è stata scartata. Invia di nuovo."

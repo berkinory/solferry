@@ -56,11 +56,11 @@ explain:
     title: "Een bestand is gewijzigd tijdens het versturen"
     next: "Wacht tot het niet meer verandert en probeer het opnieuw."
   unsupported_name:
-    title: "Een bestandsnaam kan niet worden verstuurd"
+    title: "Een bestandsnaam kan niet worden verstuurd: %{name}"
     next: "Wijzig de naam van het bestand en probeer het opnieuw."
   nothing_to_send:
     title: "Niets om te versturen"
-    next: "Kies minstens één bestand. Snelkoppelingen en links worden overgeslagen."
+    next: "Kies minstens één bestand."
   hash_mismatch:
     title: "Beschadigde gegevens gedetecteerd"
     next: "De beschadigde kopie is verwijderd. Verstuur het opnieuw."

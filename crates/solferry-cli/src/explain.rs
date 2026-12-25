@@ -84,8 +84,10 @@ fn advice(error: &Error) -> Advice {
         Error::DeliveryFailed => "Check the destination folder on the receiving device.",
         Error::InvalidOffer(_) => "The other device sent something unsafe, so it was refused.",
         Error::SourceChanged(_) => "Wait until the file stops changing and send it again.",
-        Error::UnsupportedName(_) => "Rename the file to valid Unicode.",
-        Error::NothingToSend => "Check the paths you gave. Symbolic links are skipped.",
+        Error::UnsupportedName(_) => {
+            "Rename it, then send again. Names can't end in a dot or a space, hold any of \\ : * ? \" < > |, or differ only in upper and lower case."
+        }
+        Error::NothingToSend => "Check the paths you gave.",
         Error::HashMismatch(_) => "Send again. The damaged copy was discarded.",
         Error::ConnectionLost => "Try again. Transfers continue where they stopped.",
         Error::InvalidTicket => "Copy the whole code, starting with sf1.",

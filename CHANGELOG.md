@@ -20,6 +20,15 @@ Written by hand for people using Solferry. Each release's section becomes its Gi
 
 - Sharing a large folder through a link works however many files it holds. Before, it failed above roughly 1,000 files, or fewer where the system allows less, and blamed the path or the disk. A file that is changed, replaced or deleted while the link is up now fails to download until you share it again.
 - A transfer that loses its connection keeps trying for five minutes after it last moved, however long it has been running, and the receiving device takes it back without asking again. Before, a transfer that had run for over five minutes gave up at the first drop, the receiver showed it as failed, and someone had to accept it again.
+- Sending the same files to several devices at once keeps the sends apart: each shows its own progress, cancelling one leaves the others running, and history lists them all. Before, they were treated as one.
+- Files with the same name from different folders can be sent together. The second arrives as "report (1).pdf". Before, the other device refused everything.
+- A file name that other devices can't take, such as one with a question mark in it, is reported before anything is sent, with the name of the file. Before, the other device refused everything as unsafe.
+- `solferry send .` and `solferry send ..` work.
+- Choosing a link to a file or folder sends what it points to. Before, a link to a file was left out without a message.
+- Forgetting or blocking a device stops a queued send that is already on its way to it. Before, it was listed as cancelled while the files kept going.
+- On a Mac, HEIC photos with the same name from different folders each arrive as their own JPEG. Before, one could replace another, or the other device refused everything.
+- On Windows, looking for devices on the network no longer misses some of them when another computer there turns the question down.
+- On macOS and Windows, files a browser sends through a link are marked as downloaded, so the system warns before an app among them first runs.
 - Cancelling a send while it waits to reconnect stops it at once. Before, it kept trying for up to five minutes.
 - A phone you leave and open again within a few seconds shows as online on your other devices again. Before, it could stay offline there for as long as both apps were open.
 - `solferry send --queue` to a device that is off queues the files after about 12 seconds. Before, it took 30.

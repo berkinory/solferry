@@ -46,7 +46,7 @@ pub enum Error {
     InvalidOffer(String),
     #[error("{0} changed while it was being sent")]
     SourceChanged(PathBuf),
-    #[error("file name is not valid UTF-8: {0}")]
+    #[error("file name can't be sent: {0}")]
     UnsupportedName(PathBuf),
     #[error("nothing to send")]
     NothingToSend,

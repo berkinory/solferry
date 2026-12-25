@@ -183,11 +183,7 @@ impl<'a> Stop<'a> {
 
 impl Drop for Stop<'_> {
     fn drop(&mut self) {
-        let mut sending = self.shared.sending();
-        // The same files sent again at once share an id; leave the newer send's entry alone.
-        if sending.get(&self.id).is_some_and(|signal| Arc::ptr_eq(signal, &self.signal)) {
-            sending.remove(&self.id);
-        }
+        self.shared.sending().remove(&self.id);
     }
 }
 
@@ -245,7 +241,7 @@ async fn negotiate(
     let peer = connection.remote_id();
     let hello = exchange_hello(&mut send, &mut recv, &shared.config.name).await?;
     let offer = Offer {
-        transfer_id: manifest.id.0.to_vec(),
+        transfer_id: manifest.offer_id.0.to_vec(),
         entries: manifest.entries.clone(),
         previews: previews.to_vec(),
     };

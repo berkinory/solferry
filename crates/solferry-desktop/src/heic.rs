@@ -83,7 +83,7 @@ fn convert_into(paths: &[PathBuf], folder: &Path) -> Vec<PathBuf> {
             if !is_heic(path) {
                 return path.clone();
             }
-            let target = folder.join(jpeg_name(path));
+            let target = free_jpeg(path, folder);
             match convert(path, &target) {
                 Ok(()) => target,
                 Err(error) => {
@@ -103,10 +103,17 @@ pub fn is_heic(path: &Path) -> bool {
             .is_some_and(|ext| ext.eq_ignore_ascii_case("heic") || ext.eq_ignore_ascii_case("heif"))
 }
 
-fn jpeg_name(path: &Path) -> PathBuf {
-    let mut name = PathBuf::from(path.file_stem().unwrap_or_default());
-    name.set_extension("jpg");
-    name
+/// Where the copy of `path` goes. Photos of one name, from different folders or as `.heic` and
+/// `.heif`, each get their own.
+fn free_jpeg(path: &Path, folder: &Path) -> PathBuf {
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    let mut target = folder.join(format!("{stem}.jpg"));
+    let mut attempt = 0;
+    while target.exists() {
+        attempt += 1;
+        target = folder.join(format!("{stem} ({attempt}).jpg"));
+    }
+    target
 }
 
 /// Re-encodes the first image at 0.95 with `ImageIO`, which carries over its metadata,
