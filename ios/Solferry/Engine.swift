@@ -68,7 +68,7 @@ final class Engine {
         case let .offerGone(key): Notifier.settleOffer(key)
         case let .pairingRequest(key, _, name, _): Notifier.pairing(key: key, name: name)
         case let .pairingGone(key): Notifier.settlePairing(key)
-        case let .linkReceived(name, _):
+        case let .linkReceived(name):
             let folder = destination()
             Task.detached { [weak self] in
                 let saved = Exporter.export(to: folder)
