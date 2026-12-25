@@ -218,7 +218,7 @@ pub(crate) struct Tracked<'a> {
 impl Drop for Tracked<'_> {
     fn drop(&mut self) {
         let mut active = self.shared.active_map();
-        // The same files sent again at once share an id; leave the newer connection alone.
+        // The same files arriving twice at once share an id; leave the newer connection alone.
         if active.get(&self.id).is_some_and(|held| held.stable_id() == self.connection) {
             active.remove(&self.id);
         }
@@ -339,7 +339,7 @@ impl Node {
             trust.remove(&device.id)?;
             device
         };
-        self.drop_stale();
+        self.drop_unpaired();
         Ok(device)
     }
 
@@ -371,7 +371,7 @@ impl Node {
     /// Refuses every connection from this device and forgets it if it was paired.
     pub fn block(&self, id: EndpointId, name: Option<String>) -> Result<()> {
         self.shared.trust().block(id, name)?;
-        self.drop_stale();
+        self.drop_unpaired();
         Ok(())
     }
 

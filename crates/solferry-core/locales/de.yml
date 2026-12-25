@@ -56,11 +56,11 @@ explain:
     title: "Eine Datei wurde beim Senden geändert"
     next: "Warte, bis sie nicht mehr geändert wird, und versuche es erneut."
   unsupported_name:
-    title: "Ein Dateiname wird nicht unterstützt"
+    title: "Ein Dateiname wird nicht unterstützt: %{name}"
     next: "Benenne die Datei um und versuche es erneut."
   nothing_to_send:
     title: "Nichts zu senden"
-    next: "Wähle mindestens eine Datei aus. Verknüpfungen und symbolische Links werden übersprungen."
+    next: "Wähle mindestens eine Datei aus."
   hash_mismatch:
     title: "Beschädigte Daten erkannt"
     next: "Die fehlerhafte Kopie wurde verworfen. Sende die Datei erneut."

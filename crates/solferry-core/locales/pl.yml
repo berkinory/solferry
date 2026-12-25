@@ -56,11 +56,11 @@ explain:
     title: "Plik zmienił się podczas wysyłania"
     next: "Poczekaj, aż przestanie się zmieniać, i spróbuj ponownie."
   unsupported_name:
-    title: "Nieobsługiwana nazwa pliku"
+    title: "Nieobsługiwana nazwa pliku: %{name}"
     next: "Zmień nazwę pliku i spróbuj ponownie."
   nothing_to_send:
     title: "Nic do wysłania"
-    next: "Wybierz co najmniej jeden plik. Skróty i linki są pomijane."
+    next: "Wybierz co najmniej jeden plik."
   hash_mismatch:
     title: "Wykryto uszkodzone dane"
     next: "Wadliwa kopia została odrzucona. Wyślij ponownie."

@@ -56,11 +56,11 @@ explain:
     title: "Un fichier a été modifié pendant l'envoi"
     next: "Attendez qu'il ne soit plus modifié, puis réessayez."
   unsupported_name:
-    title: "Nom de fichier non pris en charge"
+    title: "Nom de fichier non pris en charge : %{name}"
     next: "Renommez le fichier, puis réessayez."
   nothing_to_send:
     title: "Rien à envoyer"
-    next: "Choisissez au moins un fichier. Les raccourcis et les liens symboliques sont ignorés."
+    next: "Choisissez au moins un fichier."
   hash_mismatch:
     title: "Données endommagées détectées"
     next: "La copie défectueuse a été supprimée. Renvoyez le fichier."

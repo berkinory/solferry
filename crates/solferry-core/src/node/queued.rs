@@ -115,7 +115,8 @@ impl Node {
             if turn.is_none() {
                 continue;
             }
-            self.drop_stale();
+            self.drop_unpaired();
+            self.drop_expired();
             let paired = self.shared.trust().saved().unwrap_or_default();
             for peer in self.queued_peers() {
                 let Some(device) = paired.iter().find(|device| device.id == peer) else { continue };
@@ -129,9 +130,8 @@ impl Node {
         }
     }
 
-    /// Drops what expired, and what waits for devices that are no longer paired.
-    pub(super) fn drop_stale(&self) {
-        let now = now_ms();
+    /// Drops what waits for devices that are no longer paired.
+    pub(super) fn drop_unpaired(&self) {
         let paired = match self.shared.trust().saved() {
             Ok(devices) => devices.iter().map(|device| device.id).collect::<HashSet<_>>(),
             Err(error) => {
@@ -139,17 +139,26 @@ impl Node {
                 return;
             }
         };
-        let drained = self.shared.queue().drain_stale(|entry| {
-            if !paired.contains(&entry.peer) {
-                Some(QueueOutcome::Cancelled)
-            } else if entry.expires_ms() <= now {
-                Some(QueueOutcome::Expired)
-            } else {
-                None
-            }
+        self.drop_queued(&QueueOutcome::Cancelled, |entry| !paired.contains(&entry.peer));
+    }
+
+    /// Drops what waited too long, unless it is under way. Only the process that delivers knows
+    /// what is, so only that one may call this.
+    fn drop_expired(&self) {
+        let (now, delivering) = (now_ms(), self.shared.queue().delivering());
+        self.drop_queued(&QueueOutcome::Expired, |entry| {
+            entry.expires_ms() <= now && !delivering.contains(&entry.id)
         });
-        for (entry, outcome) in drained {
-            self.settle(entry, outcome);
+    }
+
+    fn drop_queued(&self, outcome: &QueueOutcome, stale: impl Fn(&QueuedSend) -> bool) {
+        let drained = self.shared.queue().drain(stale);
+        for entry in drained {
+            let running = self.shared.queue().finish(entry.id);
+            if let Some(transfer) = running {
+                self.cancel(transfer);
+            }
+            self.settle(entry, outcome.clone());
         }
     }
 

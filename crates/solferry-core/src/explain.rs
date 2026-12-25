@@ -3,6 +3,7 @@ use std::borrow::Cow;
 use rust_i18n::t;
 
 use crate::Error;
+use crate::transfer::paths::clean_label;
 
 /// What went wrong and what to do next, in words for people rather than logs.
 #[derive(Clone, Debug)]
@@ -63,8 +64,13 @@ pub fn explain(error: &Error) -> Explanation {
         Error::SourceChanged(_) => {
             say(t!("explain.source_changed.title"), t!("explain.source_changed.next"))
         }
-        Error::UnsupportedName(_) => {
-            say(t!("explain.unsupported_name.title"), t!("explain.unsupported_name.next"))
+        Error::UnsupportedName(path) => {
+            let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
+            let name = clean_label(&name);
+            say(
+                t!("explain.unsupported_name.title", name = name),
+                t!("explain.unsupported_name.next"),
+            )
         }
         Error::NothingToSend => {
             say(t!("explain.nothing_to_send.title"), t!("explain.nothing_to_send.next"))

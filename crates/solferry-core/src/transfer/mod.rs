@@ -2,7 +2,7 @@ mod manifest;
 mod meter;
 pub(crate) mod paths;
 mod preview;
-mod quarantine;
+pub(crate) mod quarantine;
 pub(crate) mod receiver;
 pub(crate) mod segments;
 pub(crate) mod sender;

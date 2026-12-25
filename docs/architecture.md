@@ -41,7 +41,7 @@ A pairing code carries the inviter's relay. The joining device starts using it a
 
 ## Transfers
 
-The sender scans its paths into a `Manifest`. The transfer id is a hash of the sender and the file list, so sending the same files again resumes automatically.
+The sender scans its paths into a `Manifest`. The transfer id it offers is a hash of the sender and the file list, so sending the same files again resumes automatically. On the sending device each send also has an id of its own, since the same files can go to several devices at once.
 
 Each file travels on its own QUIC stream, up to 16 at a time. Reading, writing and hashing run on blocking threads connected to the network tasks by bounded channels, which keeps the async runtime free and memory use flat.
 
@@ -53,7 +53,7 @@ A resumed file is hashed from the first byte on both sides, so a damaged partial
 
 A send to a paired device that can't be reached can wait in `queue.json` instead of failing. Unpaired devices never queue. An entry holds paths, or for phones a reference only the app understands: an Android content URI with a lasting grant or a private copy when the provider gives none, and a private copy on iOS. The app reopens a reference into a descriptor when the device is back.
 
-`Node::deliver_queued` runs for as long as an app runs. It probes waiting devices every 20 seconds and at once when one of them reaches this device, then sends oldest first through the normal path, so the receiver is asked as for any send. Unreachable, busy or lost connections keep an entry; a decline or any other failure ends it. Entries expire after 7 days, and forgetting or blocking a device drops its entries.
+`Node::deliver_queued` runs for as long as an app runs. It probes waiting devices every 20 seconds and at once when one of them reaches this device, then sends oldest first through the normal path, so the receiver is asked as for any send. Unreachable, busy or lost connections keep an entry; a decline or any other failure ends it. Entries expire after 7 days, unless they are being sent just then, and forgetting or blocking a device drops its entries.
 
 Nothing delivers while no app runs. On Android the process stays only with the background receiving option on; otherwise delivery waits for the next start, as it does on iOS, which suspends apps soon after they leave the screen. The CLI delivers from `receive`. Processes that share a data directory share the queue: each reads `queue.json` again when it needs it and changes it under a file lock, one of them delivers, and it notices what another added or took back within 20 seconds.
 

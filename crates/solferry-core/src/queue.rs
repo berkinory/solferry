@@ -146,16 +146,11 @@ impl Queue {
         removed
     }
 
-    /// Takes out every entry `stale` picks, with what it says happened to each.
-    pub(crate) fn drain_stale(
-        &mut self,
-        stale: impl Fn(&QueuedSend) -> Option<QueueOutcome>,
-    ) -> Vec<(QueuedSend, QueueOutcome)> {
-        let entries = self.entries().into_iter();
-        let drained: Vec<_> =
-            entries.filter_map(|entry| stale(&entry).map(|outcome| (entry, outcome))).collect();
+    /// Takes out every entry `stale` picks.
+    pub(crate) fn drain(&mut self, stale: impl Fn(&QueuedSend) -> bool) -> Vec<QueuedSend> {
+        let drained: Vec<_> = self.entries().into_iter().filter(stale).collect();
         if !drained.is_empty()
-            && let Err(error) = self.settle(drained.iter().map(|(entry, _)| entry.id))
+            && let Err(error) = self.settle(drained.iter().map(|entry| entry.id))
         {
             tracing::warn!(%error, "could not save the send queue");
         }
@@ -170,6 +165,10 @@ impl Queue {
             self.in_flight.insert(id, transfer);
         }
         queued
+    }
+
+    pub(crate) fn delivering(&self) -> Vec<u64> {
+        self.in_flight.keys().copied().collect()
     }
 
     pub(crate) fn finish(&mut self, id: u64) -> Option<TransferId> {

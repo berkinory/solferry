@@ -56,11 +56,11 @@ explain:
     title: "A file changed during sending"
     next: "Wait until it stops changing and try again."
   unsupported_name:
-    title: "A file name can't be sent"
+    title: "A file name can't be sent: %{name}"
     next: "Rename the file and try again."
   nothing_to_send:
     title: "Nothing to send"
-    next: "Choose at least one file. Shortcuts and links are skipped."
+    next: "Choose at least one file."
   hash_mismatch:
     title: "Damaged data was caught"
     next: "The bad copy was discarded. Send it again."
