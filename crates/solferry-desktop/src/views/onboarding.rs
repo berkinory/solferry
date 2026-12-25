@@ -8,6 +8,7 @@ use gpui_kit::{
     Render, Styled, Window, div, px, svg,
 };
 use rust_i18n::t;
+use solferry_core::Config;
 
 use super::button::Button;
 use super::ui;
@@ -49,17 +50,18 @@ impl Onboarding {
 
     fn finish(&self, cx: &mut Context<Self>) {
         let name = self.name.read(cx).value().trim().to_owned();
-        let Some(mut config) = self.state.read(cx).config.clone() else { return };
         if name.is_empty() {
             return;
         }
-        config.name = name;
-        config.onboarded = true;
+        let finish = |config: &mut Config| {
+            config.name = name;
+            config.onboarded = true;
+        };
         self.state.update(cx, |state, cx| {
-            state.config = Some(config.clone());
+            state.config.as_mut().map(finish.clone());
             cx.notify();
         });
-        cx.global::<Shell>().service.send(Command::Apply(config));
+        cx.global::<Shell>().service.send(Command::Apply(Box::new(finish)));
     }
 }
 

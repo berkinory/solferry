@@ -45,15 +45,9 @@ pub fn load(view: &MainView, window: &mut Window, cx: &mut Context<MainView>) {
 
 /// Saves what was typed. Anything that isn't a whole number puts the saved limit back.
 pub fn commit(view: &MainView, window: &mut Window, cx: &mut Context<MainView>) {
-    let Some(current) = view.state.read(cx).config.as_ref().map(|config| config.relay_speed_limit)
-    else {
-        return;
-    };
     let Ok(megabytes) = view.relay_limit_input.read(cx).value().trim().parse::<u64>() else {
         return load(view, window, cx);
     };
     let limit = (megabytes > 0).then(|| megabytes.saturating_mul(MIB));
-    if limit != current {
-        change(view, cx, |config| config.relay_speed_limit = limit);
-    }
+    change(cx, move |config| config.relay_speed_limit = limit);
 }

@@ -52,9 +52,14 @@ impl Accepted {
         since
     }
 
+    /// Whether the answer held `since` is still the one that counts.
+    pub(crate) fn is_held(&self, key: TransferId, since: Instant) -> bool {
+        self.0.get(&key).is_some_and(|answer| answer.since == since)
+    }
+
     /// Forgets an answer held `since` and not taken up again, saying whether it was.
     pub(crate) fn expire(&mut self, key: TransferId, since: Instant) -> bool {
-        let unused = self.0.get(&key).is_some_and(|answer| answer.since == since);
+        let unused = self.is_held(key, since);
         if unused {
             self.0.remove(&key);
         }

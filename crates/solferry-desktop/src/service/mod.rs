@@ -30,6 +30,9 @@ pub struct Target {
     pub platform: Option<Platform>,
 }
 
+/// A change to the saved settings.
+pub type Edit = Box<dyn FnOnce(&mut Config) + Send>;
+
 pub enum Command {
     Send {
         targets: Vec<Target>,
@@ -57,7 +60,12 @@ pub enum Command {
         accept: bool,
     },
     AcceptAlways(u64),
-    BlockOffer(u64),
+    /// Blocks the device behind an offer, also when it has left since.
+    BlockOffer {
+        offer: u64,
+        peer: EndpointId,
+        name: String,
+    },
     PairNearby {
         addr: EndpointAddr,
     },
@@ -79,7 +87,8 @@ pub enum Command {
     },
     Unblock(EndpointId),
     ClearHistory,
-    Apply(Config),
+    /// Saves a change the node has to restart for.
+    Apply(Edit),
     /// Starts the node again with the settings it has.
     Restart,
     /// Whether any window is open, the popover included.
@@ -114,6 +123,10 @@ pub enum Update {
         blocked: Vec<BlockedDevice>,
     },
     StartFailed(Error),
+    /// The settings as just saved.
+    Config(Box<Config>),
+    /// A setting or a block that couldn't be written to disk.
+    SaveFailed(Error),
     Devices(Vec<Device>),
     Blocked(Vec<BlockedDevice>),
     RelayHealth(Vec<RelayHealth>),
@@ -296,12 +309,38 @@ async fn start(
     Some(Session { node, tasks })
 }
 
-/// Changes one setting the node doesn't need to restart for.
-fn save(data_dir: &Path, edit: impl FnOnce(&mut Config)) {
-    if let Ok(mut config) = Config::load(data_dir) {
+/// Changes the settings as they are on disk, so changes made close together all last. The app
+/// hears the result, since a `Ready` from before this change may have reached it in between.
+/// Returns whether anything changed.
+fn save(
+    data_dir: &Path,
+    updates: &UnboundedSender<Update>,
+    edit: impl FnOnce(&mut Config),
+) -> bool {
+    let saved = Config::load(data_dir).and_then(|before| {
+        let mut config = before.clone();
         edit(&mut config);
-        let _ = config.save(data_dir);
+        let changed = config != before;
+        if changed {
+            config.save(data_dir)?;
+        }
+        Ok((config, changed))
+    });
+    let (update, changed) = match saved {
+        Ok((config, changed)) => (Update::Config(Box::new(config)), changed),
+        Err(error) => (Update::SaveFailed(error), false),
+    };
+    let _ = updates.unbounded_send(update);
+    changed
+}
+
+fn block(node: &Node, peer: EndpointId, name: String, updates: &UnboundedSender<Update>) {
+    if let Err(error) = node.block(peer, Some(name)) {
+        let _ = updates.unbounded_send(Update::SaveFailed(error));
+        return;
     }
+    let _ = updates.unbounded_send(Update::Devices(node.devices()));
+    let _ = updates.unbounded_send(Update::Blocked(node.blocked()));
 }
 
 async fn run(
@@ -323,15 +362,19 @@ async fn run(
             Command::CheckForUpdates => releases.check_now(),
             Command::InstallUpdate => releases.install(),
             Command::SetCheckUpdates(enabled) => {
-                save(&data_dir, |config| config.check_updates = enabled);
+                save(&data_dir, &updates, |config| config.check_updates = enabled);
             }
-            Command::SetShowInTray(shown) => save(&data_dir, |config| config.show_in_tray = shown),
-            Command::SetLanguage(language) => save(&data_dir, |config| config.language = language),
+            Command::SetShowInTray(shown) => {
+                save(&data_dir, &updates, |config| config.show_in_tray = shown);
+            }
+            Command::SetLanguage(language) => {
+                save(&data_dir, &updates, |config| config.language = language);
+            }
             Command::SetAppearance(appearance) => {
-                save(&data_dir, |config| config.appearance = appearance);
+                save(&data_dir, &updates, |config| config.appearance = appearance);
             }
             Command::SetConvertHeic(convert_heic) => {
-                save(&data_dir, |config| config.convert_heic = convert_heic);
+                save(&data_dir, &updates, |config| config.convert_heic = convert_heic);
             }
             Command::Link(paths) => {
                 link = None;
@@ -345,16 +388,16 @@ async fn run(
                 let _ = updates.unbounded_send(Update::LinkStopped);
             }
             command @ (Command::Apply(_) | Command::Restart) => {
+                if let Command::Apply(edit) = command
+                    && !save(&data_dir, &updates, edit)
+                {
+                    continue;
+                }
                 if link.take().is_some() {
                     let _ = updates.unbounded_send(Update::LinkStopped);
                 }
                 if let Some(active) = session.take() {
                     stop(active).await;
-                }
-                if let Command::Apply(config) = command
-                    && let Err(error) = config.save(&data_dir)
-                {
-                    let _ = updates.unbounded_send(Update::StartFailed(error));
                 }
                 session =
                     start(&data_dir, on_screen, &restarts, &updates, &pending, &pairing).await;
@@ -386,15 +429,12 @@ async fn run(
                     _ => offer.decline(),
                 }
             }
-            Command::BlockOffer(offer) => {
-                let Some(offer) = pending.lock().await.remove(&offer) else { continue };
-                let (peer, name) = (offer.summary.peer, offer.summary.peer_name.clone());
-                offer.decline();
-                if let Some(active) = &session
-                    && active.node.block(peer, Some(name)).is_ok()
-                {
-                    let _ = updates.unbounded_send(Update::Devices(active.node.devices()));
-                    let _ = updates.unbounded_send(Update::Blocked(active.node.blocked()));
+            Command::BlockOffer { offer, peer, name } => {
+                if let Some(offer) = pending.lock().await.remove(&offer) {
+                    offer.decline();
+                }
+                if let Some(active) = &session {
+                    block(&active.node, peer, name, &updates);
                 }
             }
             other => {

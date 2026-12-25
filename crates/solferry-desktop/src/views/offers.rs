@@ -108,14 +108,14 @@ pub fn card(offer: &Offer, cx: &Context<MainView>) -> AnyElement {
     };
     let detail = format!("{files}, {}", format::bytes(summary.bytes));
     let contents = contents(offer, cx);
-    let name = summary.peer_name.clone();
+    let (peer, name) = (summary.peer, summary.peer_name.clone());
     let block = (!summary.paired).then(|| {
         Button::new(SharedString::from(format!("block-{key}")))
             .danger()
             .sm()
             .label(t!("offers.block"))
             .on_click(cx.listener(move |view, _, _, cx| {
-                view.dialog = Some(Dialog::Block { key, name: name.clone() });
+                view.dialog = Some(Dialog::Block { key, peer, name: name.clone() });
                 cx.notify();
             }))
     });

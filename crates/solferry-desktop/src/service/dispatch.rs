@@ -85,7 +85,7 @@ pub(super) fn dispatch(
             Command::Answer { .. }
             | Command::AcceptAlways(_)
             | Command::AnswerPairing { .. }
-            | Command::BlockOffer(_)
+            | Command::BlockOffer { .. }
             | Command::Apply(_)
             | Command::Restart
             | Command::OnScreen(_)

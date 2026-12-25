@@ -37,20 +37,21 @@ impl Solferry {
         W: FnOnce(Node) -> F + Send + 'static,
         F: Future<Output = solferry_core::Result<Link>> + Send + 'static,
     {
-        let kept = self.shelf.clone();
-        self.with_node(
-            move |node, listener, _| async move {
-                lock(&kept.link).take();
-                match start(node).await {
-                    Ok(link) => {
-                        let urls = link.urls().to_vec();
-                        *lock(&kept.link) = Some(link);
-                        listener.update(Update::LinkReady { urls, receiving });
-                    }
-                    Err(error) => listener.update(Update::LinkFailed { problem: (&error).into() }),
+        let (session, kept, listener) =
+            (self.session.clone(), self.shelf.clone(), self.listener.clone());
+        self.runtime.spawn(async move {
+            // Held until the link is stored, so a restart finds it there and stops it.
+            let active = session.lock().await;
+            let Some(node) = active.as_ref().map(|active| active.node.clone()) else { return };
+            lock(&kept.link).take();
+            match start(node).await {
+                Ok(link) => {
+                    let urls = link.urls().to_vec();
+                    *lock(&kept.link) = Some(link);
+                    listener.update(Update::LinkReady { urls, receiving });
                 }
-            },
-            None,
-        );
+                Err(error) => listener.update(Update::LinkFailed { problem: (&error).into() }),
+            }
+        });
     }
 }

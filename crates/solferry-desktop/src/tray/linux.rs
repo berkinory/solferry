@@ -1,5 +1,7 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
+use ksni::OfflineReason;
 use ksni::blocking::{Handle, TrayMethods};
 use ksni::menu::{MenuItem, StandardItem};
 use rust_i18n::t;
@@ -9,6 +11,7 @@ use super::{Anchor, ICON_SIZE, INK, Sender, TrayAction, icon};
 struct SolferryTray {
     actions: Sender<TrayAction>,
     progress: Option<f32>,
+    has_host: Arc<AtomicBool>,
 }
 
 impl ksni::Tray for SolferryTray {
@@ -31,6 +34,21 @@ impl ksni::Tray for SolferryTray {
 
     fn activate(&mut self, x: i32, y: i32) {
         let _ = self.actions.send(TrayAction::Popover(Anchor::Point { x, y }));
+    }
+
+    fn watcher_online(&self) {
+        self.has_host.store(true, Ordering::Relaxed);
+    }
+
+    /// The icon stays around, since a tray that starts late or restarts picks it up again.
+    fn watcher_offline(&self, reason: OfflineReason) -> bool {
+        self.has_host.store(false, Ordering::Relaxed);
+        if let OfflineReason::Error(error) = reason {
+            tracing::warn!(%error, "tray is unavailable");
+            // Many desktops have no tray, so the window has to stay reachable.
+            let _ = self.actions.send(TrayAction::Open);
+        }
+        true
     }
 
     fn menu(&self) -> Vec<MenuItem<Self>> {
@@ -57,6 +75,7 @@ struct Slot {
 pub struct Tray {
     actions: Sender<TrayAction>,
     slot: Arc<Mutex<Slot>>,
+    has_host: Arc<AtomicBool>,
 }
 
 impl Tray {
@@ -64,9 +83,14 @@ impl Tray {
         let tray = Self {
             actions,
             slot: Arc::new(Mutex::new(Slot { wanted: false, progress: None, handle: None })),
+            has_host: Arc::new(AtomicBool::new(true)),
         };
         tray.set_visible(visible);
         tray
+    }
+
+    pub fn has_host(&self) -> bool {
+        self.has_host.load(Ordering::Relaxed)
     }
 
     /// Talking to the tray host can block, so the work runs off the UI thread. The lock keeps
@@ -74,17 +98,22 @@ impl Tray {
     pub fn set_visible(&self, visible: bool) {
         self.slot.lock().unwrap_or_else(PoisonError::into_inner).wanted = visible;
         let (slot, actions) = (self.slot.clone(), self.actions.clone());
+        let has_host = self.has_host.clone();
         std::thread::spawn(move || {
             let mut slot = slot.lock().unwrap_or_else(PoisonError::into_inner);
             match (slot.wanted, slot.handle.take()) {
                 (true, None) => {
-                    match (SolferryTray { actions: actions.clone(), progress: slot.progress })
-                        .spawn()
-                    {
+                    has_host.store(true, Ordering::Relaxed);
+                    let tray = SolferryTray {
+                        actions: actions.clone(),
+                        progress: slot.progress,
+                        has_host: has_host.clone(),
+                    };
+                    match tray.assume_sni_available(true).spawn() {
                         Ok(handle) => slot.handle = Some(handle),
                         Err(error) => {
-                            tracing::warn!(%error, "tray is unavailable");
-                            // Many desktops have no tray, so the window has to stay reachable.
+                            tracing::warn!(%error, "could not reach the tray");
+                            has_host.store(false, Ordering::Relaxed);
                             let _ = actions.send(TrayAction::Open);
                         }
                     }

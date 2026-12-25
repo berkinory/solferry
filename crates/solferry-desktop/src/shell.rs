@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use futures::StreamExt;
 use futures::channel::mpsc::UnboundedReceiver;
@@ -11,7 +11,7 @@ use gpui_kit::{
     WindowBounds, px, size,
 };
 use rust_i18n::t;
-use solferry_core::{Direction, Event};
+use solferry_core::{Direction, Error, Event};
 
 use crate::dock;
 use crate::instance::Instance;
@@ -27,6 +27,9 @@ const WINDOW_HEIGHT: f32 = 620.0;
 const SCREEN_MARGIN: f32 = 96.0;
 /// How often the tray menu, later launches and opened files are checked for.
 const POLL_EVERY: Duration = Duration::from_millis(150);
+/// How long the app stays after its last transfer without a window or tray. A send that couldn't
+/// reach its device is over before it is in the queue.
+const LINGER: Duration = Duration::from_secs(2);
 
 pub struct Shell {
     pub state: Entity<AppState>,
@@ -36,6 +39,8 @@ pub struct Shell {
     window: Option<(gpui_kit::AnyWindowHandle, WeakEntity<MainView>)>,
     /// What the service last heard about windows being open. It starts out assuming one is.
     on_screen: bool,
+    /// Set once the window was closed with nowhere to stay: when something last kept the app.
+    leaving: Option<Instant>,
 }
 
 impl Global for Shell {}
@@ -55,6 +60,7 @@ pub fn start(
         popover: crate::popover::Slot::default(),
         window: None,
         on_screen: true,
+        leaving: None,
     });
     if !hidden {
         show_window(cx);
@@ -81,6 +87,7 @@ pub fn start(
             }
             cx.update(show_progress);
             cx.update(follow_windows);
+            cx.update(leave_when_done);
             for action in actions.drain() {
                 cx.update(|cx| match action {
                     TrayAction::Open => show_window(cx),
@@ -99,6 +106,35 @@ fn follow_windows(cx: &mut App) {
     if shell.on_screen != open {
         shell.on_screen = open;
         shell.service.send(Command::OnScreen(open));
+    }
+}
+
+/// Quits once the transfers the app stayed for have been over for a moment. A window opening
+/// meanwhile, for a question or by hand, calls it off.
+fn leave_when_done(cx: &mut App) {
+    let shell = cx.global::<Shell>();
+    let Some(since) = shell.leaving else { return };
+    if shell.state.read(cx).transferring() {
+        cx.global_mut::<Shell>().leaving = Some(Instant::now());
+    } else if since.elapsed() > LINGER {
+        quit(cx);
+    }
+}
+
+/// Whether this update ends a transfer or send in a way only the window tells about.
+fn failed(update: &Update, state: &AppState) -> bool {
+    match update {
+        Update::SendFailed { error, .. }
+        | Update::ImageFailed { error, .. }
+        | Update::TextShared { result: Err(error), .. } => !matches!(error, Error::Cancelled),
+        // A failed send either says so itself or is queued.
+        Update::Transfer(Event::Failed { id, error }) => {
+            !matches!(error, Error::Cancelled)
+                && state.transfers.iter().any(|transfer| {
+                    transfer.id == *id && transfer.direction == Direction::Receiving
+                })
+        }
+        _ => false,
     }
 }
 
@@ -121,8 +157,10 @@ fn handle_update(update: Update, cx: &mut App) {
     if let Update::Transfer(Event::TextReceived { text, auto_copy: true, .. }) = &update {
         cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
     }
-    let wants_attention = matches!(update, Update::Offer { .. } | Update::PairingRequest { .. });
-    let state = cx.global::<Shell>().state.clone();
+    let shell = cx.global::<Shell>();
+    let state = shell.state.clone();
+    let wants_attention = matches!(update, Update::Offer { .. } | Update::PairingRequest { .. })
+        || (shell.leaving.is_some() && failed(&update, state.read(cx)));
     state.update(cx, |state, cx| {
         state.apply(update);
         cx.notify();
@@ -235,6 +273,7 @@ pub fn settle_offer(key: u64, answer: Command, cx: &mut App) {
 }
 
 pub fn show_window(cx: &mut App) {
+    cx.global_mut::<Shell>().leaving = None;
     if let Some((window, _)) = cx.global::<Shell>().window
         && window.update(cx, |_, window, _| window.activate_window()).is_ok()
     {
@@ -252,17 +291,14 @@ pub fn show_window(cx: &mut App) {
         window.on_window_should_close(cx, |_, cx| {
             cx.global_mut::<Shell>().window = None;
             // Without a tray icon nothing could bring the window back, except the dock on macOS.
-            let in_tray = cx
-                .global::<Shell>()
-                .state
-                .read(cx)
-                .config
-                .as_ref()
-                .is_none_or(|config| config.show_in_tray);
+            let shell = cx.global::<Shell>();
+            let wanted =
+                shell.state.read(cx).config.as_ref().is_none_or(|config| config.show_in_tray);
+            let in_tray = wanted && shell.tray.has_host();
             if in_tray {
                 dock::show(false);
             } else if !cfg!(target_os = "macos") {
-                quit(cx);
+                cx.global_mut::<Shell>().leaving = Some(Instant::now());
             }
             true
         });

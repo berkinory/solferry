@@ -187,6 +187,21 @@ impl AppState {
         self.offers.len() + self.pairing_prompts.len()
     }
 
+    pub fn transferring(&self) -> bool {
+        self.transfers.iter().any(Transfer::running)
+    }
+
+    pub fn onboarding(&self) -> bool {
+        self.config.as_ref().is_some_and(|config| !config.onboarded)
+    }
+
+    /// Whether a sheet covers whichever page is open: a pairing question, a code to compare or a
+    /// link. The welcome screen shows none of them.
+    pub fn covering(&self) -> bool {
+        let asks = !self.pairing_prompts.is_empty() || self.pairing_code.is_some();
+        (asks || self.link.is_some()) && !self.onboarding()
+    }
+
     pub fn apply(&mut self, update: Update) {
         match update {
             Update::Ready { id, config, devices, blocked } => {
@@ -195,8 +210,14 @@ impl AppState {
                 self.config = Some(*config);
                 self.devices = devices;
                 self.fatal = None;
+                self.drop_running();
             }
-            Update::StartFailed(error) => self.fatal = Some(error),
+            Update::Config(config) => self.config = Some(*config),
+            Update::StartFailed(error) => {
+                self.fatal = Some(error);
+                self.drop_running();
+            }
+            Update::SaveFailed(error) => self.toast(Tone::Error, explain(&error).title, None),
             Update::Devices(devices) => self.devices = devices,
             Update::Blocked(blocked) => self.blocked = blocked,
             Update::Updater(status) => {
@@ -279,6 +300,11 @@ impl AppState {
         }
     }
 
+    /// A node that stops takes its transfers with it, without a word about each.
+    fn drop_running(&mut self) {
+        self.transfers.retain(|transfer| !transfer.running());
+    }
+
     pub fn toast(&mut self, tone: Tone, title: impl Into<String>, action: Option<Action>) {
         self.toasts_made += 1;
         let key = self.toasts_made;
@@ -347,7 +373,9 @@ impl AppState {
                 }
             }
             Event::Progress { id, transferred, total } => {
-                if let Some(transfer) = self.transfer(id) {
+                // A sender that came back can leave its old connection counting for a while after
+                // the transfer ended.
+                if let Some(transfer) = self.transfer(id).filter(|transfer| transfer.running()) {
                     transfer.record(transferred, total);
                 }
             }

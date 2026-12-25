@@ -63,6 +63,10 @@ impl Restarter {
         let this = self.clone();
         self.runtime.spawn(async move {
             let mut active = this.session.lock().await;
+            // The link reports to the node it was started on, which is about to go.
+            if lock(&this.shelf.link).take().is_some() {
+                this.listener.update(Update::LinkStopped);
+            }
             if let Some(running) = active.take() {
                 running.stop().await;
             }

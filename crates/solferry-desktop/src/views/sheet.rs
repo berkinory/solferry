@@ -26,6 +26,9 @@ pub enum Motion {
     Falling,
 }
 
+/// Runs once a sheet has slid away, and takes it off the screen.
+pub type Close = fn(&mut MainView, &mut Window, &mut Context<MainView>);
+
 impl MainView {
     /// Lets the open sheet slide away, then runs `close`, which takes it off the screen.
     pub fn dismiss(
@@ -55,7 +58,7 @@ pub fn present(
     view: &MainView,
     title: impl Into<SharedString>,
     content: impl IntoElement,
-    close: fn(&mut MainView, &mut Window, &mut Context<MainView>),
+    close: Close,
     cx: &mut Context<MainView>,
 ) -> AnyElement {
     let closing = view.sheet_motion == Motion::Falling;
@@ -86,6 +89,8 @@ pub fn present(
         .overflow_y_scroll();
     let panel = div()
         .relative()
+        // Clicks on the panel would close the sheet through the backdrop behind it.
+        .occlude()
         .max_h_full()
         .flex()
         .flex_col()

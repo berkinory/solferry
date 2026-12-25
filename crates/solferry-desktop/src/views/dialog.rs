@@ -19,7 +19,7 @@ const WIDTH: f32 = 292.0;
 
 pub enum Dialog {
     Forget { id: EndpointId, name: String },
-    Block { key: u64, name: String },
+    Block { key: u64, peer: EndpointId, name: String },
 }
 
 struct Copy {
@@ -49,8 +49,8 @@ fn confirm(view: &mut MainView, cx: &mut Context<MainView>) {
             view.expanded = None;
             MainView::command(Command::Forget(id), cx);
         }
-        Some(Dialog::Block { key, .. }) => {
-            shell::settle_offer(key, Command::BlockOffer(key), cx);
+        Some(Dialog::Block { key, peer, name }) => {
+            shell::settle_offer(key, Command::BlockOffer { offer: key, peer, name }, cx);
         }
         None => {}
     }

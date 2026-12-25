@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use iroh::EndpointId;
 use iroh::TransportAddr;
@@ -150,7 +150,7 @@ async fn serve(shared: &Arc<Shared>, connection: &Connection) -> Result<()> {
         return Err(Error::NoSpace);
     }
     accept(&mut send, segments::flatten(&progress)).await?;
-    shared.accepted().hold(key, id, destination.clone());
+    let since = shared.accepted().hold(key, id, destination.clone());
 
     let files = offer.entries.iter().filter(|entry| !entry.is_dir).count();
     let route = current_route(connection);
@@ -181,16 +181,17 @@ async fn serve(shared: &Arc<Shared>, connection: &Connection) -> Result<()> {
     }
     .map_err(|error| remote_failure(connection, error));
     drop(tracked);
-    settle(shared, id, key, destination, result);
+    settle(shared, id, (key, since), destination, result);
     Ok(())
 }
 
 /// Tells the app how a transfer ended. A lost connection is not the end yet: the sender is
-/// likely to come back for the rest, so the transfer waits for it, as the sender's side does.
+/// likely to come back for the rest, so the transfer waits for it, as the sender's side does. If
+/// the sender already came back, this is only its old connection timing out, which ends nothing.
 fn settle(
     shared: &Arc<Shared>,
     id: TransferId,
-    key: TransferId,
+    (key, since): (TransferId, Instant),
     destination: PathBuf,
     result: Result<Vec<PathBuf>>,
 ) {
@@ -205,7 +206,13 @@ fn settle(
             return shared.publish(Event::Failed { id, error });
         }
     };
-    let since = shared.accepted().hold(key, id, destination);
+    let since = {
+        let mut accepted = shared.accepted();
+        if !accepted.is_held(key, since) {
+            return;
+        }
+        accepted.hold(key, id, destination)
+    };
     let _ = shared.events.send(Event::Reconnecting { id, reason: error.clone() });
     let shared = shared.clone();
     tokio::spawn(async move {
