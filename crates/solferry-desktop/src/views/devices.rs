@@ -96,7 +96,7 @@ pub fn rows(state: &AppState) -> (Vec<Row>, Vec<Row>) {
     (mine, others)
 }
 
-pub fn render(state: &AppState, view: &MainView, cx: &mut Context<MainView>) -> AnyElement {
+pub fn render(state: &AppState, view: &MainView, cx: &Context<MainView>) -> AnyElement {
     let (mine, others) = rows(state);
     let alone = mine.is_empty();
     let paired = (!mine.is_empty()).then(|| {
@@ -139,7 +139,7 @@ pub fn detail(row: &Row, cx: &App) -> AnyElement {
     )
 }
 
-fn device_row(row: Row, view: &MainView, cx: &mut Context<MainView>) -> AnyElement {
+fn device_row(row: Row, view: &MainView, cx: &Context<MainView>) -> AnyElement {
     let expanded = view.expanded == Some(row.id);
     let (row_id, paired) = (row.id, row.approval.is_some());
     let (hover, highlight) = (cx.theme().accent, color(palette(cx).primary));
@@ -202,7 +202,7 @@ fn device_row(row: Row, view: &MainView, cx: &mut Context<MainView>) -> AnyEleme
     div().flex().flex_col().child(body).children(details).into_any_element()
 }
 
-fn share_button(row: &Row, cx: &mut Context<MainView>) -> AnyElement {
+fn share_button(row: &Row, cx: &Context<MainView>) -> AnyElement {
     let id = row.id;
     let target = Target { addr: row.addr.clone(), name: row.name.clone(), platform: row.platform };
     Button::new(SharedString::from(format!("share-{id}")))
@@ -217,7 +217,7 @@ fn share_button(row: &Row, cx: &mut Context<MainView>) -> AnyElement {
         .into_any_element()
 }
 
-fn more_button(id: EndpointId, open: bool, cx: &mut Context<MainView>) -> AnyElement {
+fn more_button(id: EndpointId, open: bool, cx: &Context<MainView>) -> AnyElement {
     Button::new(SharedString::from(format!("more-{id}")))
         .ghost()
         .xs()
@@ -235,7 +235,7 @@ fn device_details(
     row: &Row,
     auto_accept: bool,
     view: &MainView,
-    cx: &mut Context<MainView>,
+    cx: &Context<MainView>,
 ) -> AnyElement {
     let (id, name) = (row.id, row.name.clone());
     let last = view
@@ -285,7 +285,7 @@ fn device_details(
         .into_any_element()
 }
 
-fn pair_button(id: EndpointId, addr: EndpointAddr, cx: &mut Context<MainView>) -> AnyElement {
+fn pair_button(id: EndpointId, addr: EndpointAddr, cx: &Context<MainView>) -> AnyElement {
     Button::new(SharedString::from(format!("pair-{id}")))
         .xs()
         .icon(Glyph::Link)

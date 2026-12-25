@@ -57,7 +57,7 @@ fn fan_tile(slot: &'static str, glyph: Glyph, side: f32, open: bool, cx: &App) -
     .into_any_element()
 }
 
-fn drop_zone(dragging: bool, cx: &mut Context<MainView>) -> AnyElement {
+fn drop_zone(dragging: bool, cx: &Context<MainView>) -> AnyElement {
     let theme = cx.theme();
     let palette = palette(cx);
     let (hover, ring) = (theme.accent, color(palette.primary));
@@ -113,10 +113,10 @@ fn drop_zone(dragging: bool, cx: &mut Context<MainView>) -> AnyElement {
     ui::frame(cx).child(well).into_any_element()
 }
 
-pub fn render(view: &MainView, cx: &mut Context<MainView>) -> AnyElement {
-    let state = view.state.read(cx).clone();
+pub fn render(view: &MainView, cx: &Context<MainView>) -> AnyElement {
+    let state = view.state.read(cx);
     let offers: Vec<_> = state.offers.iter().map(|offer| offers::card(offer, cx)).collect();
-    let shared = texts::render(&state, cx);
+    let shared = texts::render(state, cx);
     let dragging = cx.has_active_drag();
     div()
         .flex()
@@ -125,8 +125,8 @@ pub fn render(view: &MainView, cx: &mut Context<MainView>) -> AnyElement {
         .children(offers)
         .children(shared)
         .child(drop_zone(dragging, cx))
-        .children(queue::card(&state, cx))
-        .child(devices::render(&state, view, cx))
+        .children(queue::card(state, cx))
+        .child(devices::render(state, view, cx))
         .child(link::card(cx))
         .into_any_element()
 }

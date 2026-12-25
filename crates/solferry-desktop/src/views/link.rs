@@ -93,7 +93,7 @@ fn text_row(index: usize, text: &str, cx: &mut Context<MainView>) -> AnyElement 
         .into_any_element()
 }
 
-pub fn card(cx: &mut Context<MainView>) -> AnyElement {
+pub fn card(cx: &Context<MainView>) -> AnyElement {
     ui::card(Glyph::Link, &t!("link.no_app.title"), None, cx)
         .child(
             ui::padded_well(cx).child(ui::muted(t!("link.no_app.body"), cx)).child(

@@ -11,7 +11,7 @@ use crate::state::AppState;
 use crate::tokens::SPACE_SM;
 
 /// Sends waiting for their devices, each with a way to take it back.
-pub fn card(state: &AppState, cx: &mut Context<MainView>) -> Option<AnyElement> {
+pub fn card(state: &AppState, cx: &Context<MainView>) -> Option<AnyElement> {
     if state.queued.is_empty() {
         return None;
     }
@@ -25,7 +25,7 @@ pub fn card(state: &AppState, cx: &mut Context<MainView>) -> Option<AnyElement> 
     Some(card.into_any_element())
 }
 
-fn row(entry: &QueuedSend, cx: &mut Context<MainView>) -> AnyElement {
+fn row(entry: &QueuedSend, cx: &Context<MainView>) -> AnyElement {
     let id = entry.id;
     div()
         .flex()
