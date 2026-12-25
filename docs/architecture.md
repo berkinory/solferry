@@ -43,7 +43,7 @@ A pairing code carries the inviter's relay. The joining device starts using it a
 
 The sender scans its paths into a `Manifest`. The transfer id it offers is a hash of the sender and the file list, so sending the same files again resumes automatically. On the sending device each send also has an id of its own, since the same files can go to several devices at once.
 
-Each file travels on its own QUIC stream, up to 16 at a time. Reading, writing and hashing run on blocking threads connected to the network tasks by bounded channels, which keeps the async runtime free and memory use flat.
+Each file travels on its own QUIC stream, a large one on up to 16. The receiver of an accepted transfer lets the sender have 512 streams open, because a small file uses up a whole stream and the next one can only open a round trip later. It reads and writes at most 32 of them at a time, on threads it reuses, and the rest wait inside the connection's 64 MiB receive window. Reading, writing and hashing run on blocking threads connected to the network tasks by bounded channels, which keeps the async runtime free and memory use flat.
 
 Received data stays in `.solferry-partial/<id>/` inside the destination. Files move to their final names only after every file has been verified, so an interrupted transfer never leaves half a file in place. A file a browser uploads through a link waits there too, and goes away if the upload stops.
 

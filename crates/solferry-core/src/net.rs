@@ -20,7 +20,9 @@ const PREFERRED_ADDR: &str = "0.0.0.0:53318";
 /// noq drops the connection past 1024 gaps per stream. Keeping the window under about 2400
 /// minimum-size packets makes that limit unreachable, whatever the loss pattern.
 const STREAM_WINDOW: u32 = 2 * MIB;
-const CONNECTION_WINDOW: u32 = 128 * MIB;
+/// The most a peer can make this device hold unread. Room for the 32 streams a sender fills at once.
+const CONNECTION_WINDOW: u32 = 64 * MIB;
+/// For every connection. The receiver of an accepted transfer allows more.
 const MAX_FILE_STREAMS: u32 = 64;
 const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
 const KEEP_ALIVE: Duration = Duration::from_secs(5);
