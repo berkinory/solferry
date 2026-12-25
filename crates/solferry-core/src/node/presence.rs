@@ -125,6 +125,11 @@ impl Node {
         answered.into_iter().filter(|id| !left.contains(id)).chain(fresh).collect()
     }
 
+    /// Whether one paired device answers a probe right now. Takes up to 3 seconds.
+    pub async fn answers(&self, device: &Device) -> bool {
+        answers(&self.shared, device).await
+    }
+
     /// Tells the paired devices that may show this one that it is going away, so they stop at once.
     /// The others are left alone: dialing one that is off holds up quitting for seconds.
     pub async fn leave(&self) {

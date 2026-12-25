@@ -20,6 +20,13 @@ Written by hand for people using Solferry. Each release's section becomes its Gi
 - A transfer that loses its connection keeps trying for five minutes after it last moved, however long it has been running, and the receiving device takes it back without asking again. Before, a transfer that had run for over five minutes gave up at the first drop, the receiver showed it as failed, and someone had to accept it again.
 - Cancelling a send while it waits to reconnect stops it at once. Before, it kept trying for up to five minutes.
 - A phone you leave and open again within a few seconds shows as online on your other devices again. Before, it could stay offline there for as long as both apps were open.
+- `solferry send --queue` to a device that is off queues the files after about 12 seconds. Before, it took 30.
+- Sends queued or taken back on the command line reach a running `solferry receive` or desktop app. Before, the running one could forget a new send, or deliver one you had cancelled.
+- `solferry receive` keeps delivering queued sends after a relay's token changes. Before, it stopped until you restarted it.
+- `solferry receive --once` waits for a file to come in. Before, it also ended after delivering a queued send.
+- `solferry queue --cancel` with an id that fits several sends changes nothing and says so. Before, it cancelled the first one.
+- `solferry link` leaves out control characters in text a browser sends, which could change how your terminal looks.
+- `--json` keeps printing events when the program reading them falls behind.
 - Two browsers sending a file with the same name through a link at the same time both arrive whole. Before, their contents could mix or one could replace the other.
 - Stopping a link, or closing the browser, in the middle of an upload no longer leaves a hidden part of the file in the download folder.
 - On phones, a file a browser is still uploading no longer breaks when another file finishes arriving first.

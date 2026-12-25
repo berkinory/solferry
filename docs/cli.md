@@ -52,7 +52,7 @@ Ctrl-C stops a send and tells the other side at once.
 
 ## Sending later
 
-With `--queue`, a paired device that can't be reached gets the send later instead of failing. It waits for up to 7 days, and the device is still asked first.
+With `--queue`, a paired device that doesn't answer within about 10 seconds gets the send later instead of failing. It waits for up to 7 days, and the device is still asked first.
 
 ```sh
 solferry send report.pdf --to my-laptop --queue
@@ -60,7 +60,7 @@ solferry queue                          # list waiting sends
 solferry queue --cancel <id>            # take one back
 ```
 
-`solferry receive` and the desktop app deliver waiting sends while they run.
+`solferry receive` and the desktop app deliver waiting sends while they run. One that is already running picks up a new or taken back send within 20 seconds.
 
 ## Receiving
 
@@ -68,12 +68,12 @@ solferry queue --cancel <id>            # take one back
 solferry receive                        # stay online, ask about each offer
 solferry receive --dir ~/inbox          # save somewhere else
 solferry receive --yes                  # accept paired devices without asking
-solferry receive --once                 # exit after the first finished transfer
+solferry receive --once                 # exit after the first received transfer
 ```
 
 Devices you set to `auto` with `solferry approval` arrive without a question. `--yes` accepts every other paired device too. Unpaired devices are always asked, and on a machine with no terminal to ask on they're refused with one line on stderr.
 
-To keep a server receiving, use the systemd unit in [deploy/systemd/solferry.service](../deploy/systemd/solferry.service).
+To keep a server receiving, use the systemd unit in [deploy/systemd/solferry.service](../deploy/systemd/solferry.service). Nobody can answer a question there, so files from a paired device are refused until you run `solferry approval <device> auto` for it. Restart the service after pairing a device or changing its approval, since it reads them when it starts.
 
 ## Managing devices
 

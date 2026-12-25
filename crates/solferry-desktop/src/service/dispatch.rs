@@ -31,7 +31,11 @@ pub(super) fn dispatch(
                         updates.send(queue(&node, &data_dir, target, paths.clone()).await).await;
                 }
             }
-            Command::Unqueue(id) => node.unqueue(id),
+            Command::Unqueue(id) => {
+                if let Err(error) = node.unqueue(id) {
+                    tracing::warn!(%error, "could not save the send queue");
+                }
+            }
             Command::SendText { target: Target { addr, name, .. }, text } => {
                 let result = node.send_text(addr, text).await;
                 let _ = updates.send(Update::TextShared { name, result }).await;

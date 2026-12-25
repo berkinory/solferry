@@ -26,7 +26,7 @@ pub type Reopen = Arc<dyn Fn(&str) -> Option<File> + Send + Sync>;
 impl Node {
     #[must_use]
     pub fn queued(&self) -> Vec<QueuedSend> {
-        self.shared.queue().entries().to_vec()
+        self.shared.queue().entries()
     }
 
     /// Keeps a send for a paired device until it is there. Unpaired devices never queue.
@@ -53,14 +53,15 @@ impl Node {
         };
         let entry =
             QueuedSend { id: rand::random(), peer, peer_name, label, files, queued_ms: now_ms() };
-        self.shared.queue().add(entry.clone());
+        self.shared.queue().add(entry.clone())?;
         self.shared.queue_added.notify_one();
         let _ = self.shared.events.send(Event::QueueChanged);
         Ok(entry)
     }
 
     /// Takes a queued send back, stopping it if it is being delivered.
-    pub fn unqueue(&self, id: u64) {
+    /// After an error it may still be in the file for the next run, but this one won't deliver it.
+    pub fn unqueue(&self, id: u64) -> Result<()> {
         let (removed, running) = {
             let mut queue = self.shared.queue();
             (queue.remove(id), queue.finish(id))
@@ -68,19 +69,21 @@ impl Node {
         if let Some(transfer) = running {
             self.cancel(transfer);
         }
-        if let Some(entry) = removed {
+        if let Some(entry) = removed? {
             self.settle(entry, QueueOutcome::Cancelled);
         }
+        Ok(())
     }
 
     /// Delivers queued sends whenever their devices are there. Apps run this for as long as they
-    /// run; nothing is delivered while no app is.
+    /// run; nothing is delivered while no app is, and only one delivers when several run.
     pub async fn deliver_queued(&self, reopen: Reopen) {
         let mut events = self.events();
         let mut recheck = tokio::time::interval(RECHECK);
         recheck.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         let mut busy: HashMap<tokio::task::Id, EndpointId> = HashMap::new();
         let mut running = JoinSet::new();
+        let mut turn = None;
         loop {
             let only = tokio::select! {
                 _ = recheck.tick() => None,
@@ -96,13 +99,31 @@ impl Node {
                     _ => continue,
                 },
             };
+            let (changed, taken_back) = {
+                let mut queue = self.shared.queue();
+                (queue.changed_elsewhere(), queue.taken_back())
+            };
+            for transfer in taken_back {
+                self.cancel(transfer);
+            }
+            if changed {
+                let _ = self.shared.events.send(Event::QueueChanged);
+            }
+            if turn.is_none() {
+                turn = self.shared.queue().claim_delivery();
+            }
+            if turn.is_none() {
+                continue;
+            }
             self.drop_stale();
+            let paired = self.shared.trust().saved().unwrap_or_default();
             for peer in self.queued_peers() {
+                let Some(device) = paired.iter().find(|device| device.id == peer) else { continue };
                 let skipped = only.is_some_and(|only| only != peer);
                 if skipped || busy.values().any(|known| *known == peer) {
                     continue;
                 }
-                let task = running.spawn(deliver_to(self.clone(), peer, reopen.clone()));
+                let task = running.spawn(deliver_to(self.clone(), device.clone(), reopen.clone()));
                 busy.insert(task.id(), peer);
             }
         }
@@ -111,8 +132,13 @@ impl Node {
     /// Drops what expired, and what waits for devices that are no longer paired.
     pub(super) fn drop_stale(&self) {
         let now = now_ms();
-        let paired: HashSet<EndpointId> =
-            self.shared.trust().all().iter().map(|device| device.id).collect();
+        let paired = match self.shared.trust().saved() {
+            Ok(devices) => devices.iter().map(|device| device.id).collect::<HashSet<_>>(),
+            Err(error) => {
+                tracing::warn!(%error, "keeping the send queue as it is");
+                return;
+            }
+        };
         let drained = self.shared.queue().drain_stale(|entry| {
             if !paired.contains(&entry.peer) {
                 Some(QueueOutcome::Cancelled)
@@ -172,13 +198,12 @@ impl Node {
 }
 
 /// Probes the device once, then delivers its sends oldest first while it takes them.
-async fn deliver_to(node: Node, peer: EndpointId, reopen: Reopen) {
-    let Some(device) = node.shared.trust().get(&peer).cloned() else { return };
+async fn deliver_to(node: Node, device: Device, reopen: Reopen) {
     if !presence::answers(&node.shared, &device).await {
         return;
     }
     loop {
-        let next = node.shared.queue().entries().iter().find(|entry| entry.peer == peer).cloned();
+        let next = node.shared.queue().entries().into_iter().find(|entry| entry.peer == device.id);
         let Some(entry) = next else { return };
         let outcome = match node.deliver_entry(&device, &entry, &reopen).await {
             Ok(()) => QueueOutcome::Delivered,
@@ -187,7 +212,11 @@ async fn deliver_to(node: Node, peer: EndpointId, reopen: Reopen) {
             Err(error) => QueueOutcome::Failed(error),
         };
         tracing::info!(?outcome, "queued send settled");
-        if let Some(entry) = node.shared.queue().remove(entry.id) {
+        let removed = node.shared.queue().remove(entry.id).unwrap_or_else(|error| {
+            tracing::warn!(%error, "a settled send stays in the queue file");
+            Some(entry)
+        });
+        if let Some(entry) = removed {
             node.settle(entry, outcome);
         }
     }

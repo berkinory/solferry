@@ -2,11 +2,15 @@ use serde_json::{Value, json};
 use solferry_core::{
     Direction, Error, Event, OfferSummary, PairingRequest, Platform, QueueOutcome, Route,
 };
-use tokio::sync::broadcast;
+use tokio::sync::broadcast::{self, error::RecvError};
 
 pub async fn print_events(mut events: broadcast::Receiver<Event>) {
-    while let Ok(event) = events.recv().await {
-        println!("{}", encode(&event));
+    loop {
+        match events.recv().await {
+            Ok(event) => println!("{}", encode(&event)),
+            Err(RecvError::Lagged(_)) => {}
+            Err(RecvError::Closed) => return,
+        }
     }
 }
 

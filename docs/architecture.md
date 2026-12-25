@@ -55,7 +55,7 @@ A send to a paired device that can't be reached can wait in `queue.json` instead
 
 `Node::deliver_queued` runs for as long as an app runs. It probes waiting devices every 20 seconds and at once when one of them reaches this device, then sends oldest first through the normal path, so the receiver is asked as for any send. Unreachable, busy or lost connections keep an entry; a decline or any other failure ends it. Entries expire after 7 days, and forgetting or blocking a device drops its entries.
 
-Nothing delivers while no app runs. On Android the process stays only with the background receiving option on; otherwise delivery waits for the next start, as it does on iOS, which suspends apps soon after they leave the screen. The CLI delivers from `receive`, which reads the queue when it starts.
+Nothing delivers while no app runs. On Android the process stays only with the background receiving option on; otherwise delivery waits for the next start, as it does on iOS, which suspends apps soon after they leave the screen. The CLI delivers from `receive`. Processes that share a data directory share the queue: each reads `queue.json` again when it needs it and changes it under a file lock, one of them delivers, and it notices what another added or took back within 20 seconds.
 
 ## Congestion control
 

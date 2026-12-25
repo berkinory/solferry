@@ -9,14 +9,16 @@ pub fn short_id(id: u64) -> String {
     format!("{id:016x}")
 }
 
-/// Keeps a send for later. Paths are made absolute, since `receive` may run somewhere else.
+/// Keeps a send for later. Paths are made absolute, since `receive` may run somewhere else, and
+/// have to exist now, while the person who typed them can still fix them.
 pub fn add(node: &Node, peer: EndpointId, paths: &[PathBuf]) -> Result<QueuedSend> {
     let absolute = paths.iter().map(|path| absolute(path)).collect::<Result<Vec<_>>>()?;
     node.queue(peer, QueuedFiles::Paths(absolute))
 }
 
 fn absolute(path: &Path) -> Result<PathBuf> {
-    std::path::absolute(path)
+    std::fs::metadata(path)
+        .and_then(|_| std::path::absolute(path))
         .map_err(|source| Error::Storage { path: path.to_owned(), source: source.into() })
 }
 
@@ -42,22 +44,24 @@ pub fn show_queued(target: &str, queued: &QueuedSend, json: bool) {
 pub async fn run(data_dir: PathBuf, cancel: Option<&str>, json: bool) -> Result<()> {
     let (node, _offers) = super::start(data_dir).await?;
     if let Some(wanted) = cancel {
-        let found = node.queued().into_iter().find(|entry| short_id(entry.id).starts_with(wanted));
-        let Some(entry) = found else {
+        let mut matching = node.queued();
+        matching.retain(|entry| short_id(entry.id).starts_with(wanted));
+        let [entry] = matching.as_slice() else {
             node.shutdown().await?;
-            let message = format!("no queued send has the id {wanted}");
-            if json {
-                let next = "See `solferry queue` for the ids.";
-                eprintln!(
-                    "{}",
-                    json!({ "error": "unknown_queue_id", "message": message, "next": next })
-                );
+            let (error, message) = if matching.is_empty() {
+                ("unknown_queue_id", format!("no queued send has the id {wanted}"))
             } else {
-                eprintln!("{message}. See `solferry queue` for the ids.");
+                ("ambiguous_queue_id", format!("more than one queued send matches \"{wanted}\""))
+            };
+            let next = "See `solferry queue` for the ids.";
+            if json {
+                eprintln!("{}", json!({ "error": error, "message": message, "next": next }));
+            } else {
+                eprintln!("{message}. {next}");
             }
             std::process::exit(1);
         };
-        node.unqueue(entry.id);
+        node.unqueue(entry.id)?;
         if json {
             println!("{}", json!({ "action": "unqueue", "queue_id": short_id(entry.id) }));
         } else {

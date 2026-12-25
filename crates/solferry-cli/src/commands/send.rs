@@ -8,13 +8,15 @@ use indicatif::{HumanBytes, ProgressBar, ProgressStyle};
 use iroh::{EndpointAddr, EndpointId};
 use serde_json::json;
 use solferry_core::{Direction, Error, Event, NamedFile, Node, Result, Route, SendReport};
-use tokio::sync::broadcast;
+use tokio::sync::broadcast::{self, error::RecvError};
 
 use crate::args::Cli;
 
 const NEARBY_WINDOW: Duration = Duration::from_secs(3);
 /// Stands for the device this one last sent files to, ahead of any device named "last".
 const LAST: &str = "last";
+/// Each takes up to 3 seconds.
+const PROBES: usize = 3;
 const DRAIN_WAIT: Duration = Duration::from_secs(2);
 const BAR_TEMPLATE: &str = "{msg} [{bar:32}] {bytes}/{total_bytes} {bytes_per_sec} eta {eta}";
 
@@ -59,23 +61,26 @@ pub async fn run(
         Payload::Paths(paths) => Files::Paths(paths),
         Payload::Stdin(name) => Files::Spooled(super::stdin::spool(&data_dir, name).await?),
     };
+    // Piped stdin lives only as long as this run, so only paths can wait in the queue.
+    let queueable = match &files {
+        Files::Paths(paths) if queue => Some(paths),
+        _ => None,
+    };
     let mut progress = if json {
         tokio::spawn(super::json::print_events(node.events()))
     } else {
         tokio::spawn(show_progress(node.events()))
     };
     let sends = addrs.iter().map(|addr| async {
+        if queueable.is_some() && is_away(&node, addr.id).await {
+            return Err(Error::Unreachable("no answer to a probe".to_owned()));
+        }
         match &files {
             Files::Paths(paths) => node.send(addr.clone(), paths.clone()).await,
             Files::Spooled(spooled) => node.send_named(addr.clone(), vec![copy(spooled)?]).await,
         }
     });
     let mut failure = None;
-    // Piped stdin lives only as long as this run, so only paths can wait in the queue.
-    let queueable = match &files {
-        Files::Paths(paths) if queue => Some(paths),
-        _ => None,
-    };
     let outcomes = tokio::select! {
         outcomes = join_all(sends) => Some(outcomes),
         () = super::interrupted() => None,
@@ -92,8 +97,13 @@ pub async fn run(
             (Err(Error::Unreachable(_)), Some(paths))
                 if node.find_device(&addr.id.to_z32()).is_ok() =>
             {
-                let queued = super::queue::add(&node, addr.id, paths)?;
-                super::queue::show_queued(target, &queued, json);
+                match super::queue::add(&node, addr.id, paths) {
+                    Ok(queued) => super::queue::show_queued(target, &queued, json),
+                    Err(error) => {
+                        show_failure(target, &error, json);
+                        failure = Some(error);
+                    }
+                }
             }
             (Err(error), _) => {
                 show_failure(target, &error, json);
@@ -108,6 +118,21 @@ pub async fn run(
     }
     shutdown?;
     failure.map_or(Ok(()), Err)
+}
+
+/// Whether a paired target doesn't answer, so its files are queued without the 30 seconds that
+/// trying to connect to a device that is off takes. A node that just started can miss a device
+/// while it is still finding it on the network, which can take a few seconds, so it asks again.
+async fn is_away(node: &Node, id: EndpointId) -> bool {
+    let Some(device) = node.devices().into_iter().find(|device| device.id == id) else {
+        return false;
+    };
+    for _ in 0..PROBES {
+        if node.answers(&device).await {
+            return false;
+        }
+    }
+    true
 }
 
 /// Each target gets its own handle; reads go by offset, so they never share a position.
@@ -231,7 +256,12 @@ async fn show_progress(mut events: broadcast::Receiver<Event>) {
     let style =
         ProgressStyle::with_template(BAR_TEMPLATE).unwrap_or_else(|_| ProgressStyle::default_bar());
     let bar = ProgressBar::hidden();
-    while let Ok(event) = events.recv().await {
+    loop {
+        let event = match events.recv().await {
+            Ok(event) => event,
+            Err(RecvError::Lagged(_)) => continue,
+            Err(RecvError::Closed) => return,
+        };
         match event {
             Event::Started { peer_name, direction: Direction::Sending, bytes, .. } => {
                 bar.set_draw_target(indicatif::ProgressDrawTarget::stderr());

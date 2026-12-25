@@ -120,6 +120,13 @@ impl Solferry {
     }
 
     pub fn unqueue(&self, id: u64) {
-        self.with_node(move |node, _, _| async move { node.unqueue(id) }, None);
+        self.with_node(
+            move |node, _, _| async move {
+                if let Err(error) = node.unqueue(id) {
+                    tracing::warn!(%error, "could not save the send queue");
+                }
+            },
+            None,
+        );
     }
 }
