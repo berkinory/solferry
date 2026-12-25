@@ -14,10 +14,10 @@ for target in aarch64-apple-ios aarch64-apple-ios-sim; do
 done
 
 # Release builds are stripped, so the bindings come from a host build that keeps UniFFI's metadata.
-cargo build -q -p solferry-ffi
+cargo build -q -p solferry-ffi --features bindgen
 rm -rf "$OUT"
 mkdir -p "$OUT/bindings" "$OUT/headers"
-cargo run -q -p solferry-ffi --features bindgen --bin uniffi-bindgen -- generate \
+target/debug/uniffi-bindgen generate \
     --library target/debug/libsolferry_ffi.dylib --language swift --no-format --out-dir "$OUT/bindings"
 mv "$OUT/bindings/solferry_ffi.swift" "$OUT/"
 mv "$OUT/bindings/solferry_ffiFFI.h" "$OUT/headers/"

@@ -9,7 +9,8 @@ val buildRust = tasks.register<Exec>("buildRust") {
     description = "Builds the Rust core for Android and generates its Kotlin bindings."
     workingDir = rootDir
     commandLine("./build-rust.sh", rustOut.get().asFile.absolutePath)
-    inputs.dir(rootDir.resolve("../crates"))
+    // The desktop app and the CLI share the workspace, but no change in them reaches this build.
+    listOf("solferry-core", "solferry-ffi", "solferry-proto").forEach { inputs.dir(rootDir.resolve("../crates/$it")) }
     inputs.file(rootDir.resolve("../Cargo.lock"))
     inputs.property("abis", providers.environmentVariable("SOLFERRY_ABIS").orElse(""))
     inputs.property("profile", providers.environmentVariable("SOLFERRY_RUST_PROFILE").orElse(""))

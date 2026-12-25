@@ -16,6 +16,6 @@ cargo ndk "${targets[@]}" -P 29 -o "$OUT/jniLibs" build --profile "${SOLFERRY_RU
 find "$OUT/jniLibs" -name '*.so' ! -name libsolferry_ffi.so -delete
 
 # Release builds are stripped, so the bindings come from a host build that keeps UniFFI's metadata.
-cargo build -q -p solferry-ffi
-cargo run -q -p solferry-ffi --features bindgen --bin uniffi-bindgen -- generate \
+cargo build -q -p solferry-ffi --features bindgen
+target/debug/uniffi-bindgen generate \
     --library target/debug/libsolferry_ffi.so --language kotlin --no-format --out-dir "$OUT/kotlin"
