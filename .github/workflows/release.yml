@@ -191,6 +191,11 @@ jobs:
           if [ -n "$KEYSTORE_BASE64" ]; then
             export SOLFERRY_KEYSTORE="$RUNNER_TEMP/release.jks"
             base64 -d <<< "$KEYSTORE_BASE64" > "$SOLFERRY_KEYSTORE"
+          elif [ "${{ needs.prepare.outputs.publish }}" = true ]; then
+            echo "::error::A release needs the Android signing secrets"
+            exit 1
+          else
+            echo "::warning::No keystore, this APK is unsigned"
           fi
           ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME" ./gradlew assembleRelease --console=plain
           rm -f "$RUNNER_TEMP/release.jks"

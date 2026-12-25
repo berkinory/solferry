@@ -34,9 +34,9 @@ pub async fn run(data_dir: PathBuf, paths: Vec<PathBuf>, json: bool) -> Result<(
                     println!("{}", super::json::encode(&event));
                 }
                 Ok(Event::LinkReceived { name, bytes }) => {
-                    println!("Received {name}, {}", indicatif::HumanBytes(bytes));
+                    println!("Received {}, {}", super::printable(&name), indicatif::HumanBytes(bytes));
                 }
-                Ok(Event::LinkText { text }) => println!("Received text:\n{text}"),
+                Ok(Event::LinkText { text }) => println!("Received text:\n{}", super::printable(&text)),
                 _ => {}
             },
         }

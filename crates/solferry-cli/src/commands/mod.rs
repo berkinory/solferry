@@ -57,6 +57,11 @@ async fn start(data_dir: PathBuf) -> Result<(Node, mpsc::Receiver<IncomingOffer>
     .await
 }
 
+/// Text from another device without what would drive the terminal.
+fn printable(text: &str) -> String {
+    text.chars().filter(|c| !c.is_control() || matches!(c, '\n' | '\t')).collect()
+}
+
 /// Resolves on Ctrl-C, or on SIGTERM where there is one, so a run can close its connections
 /// before it exits instead of leaving the other side waiting for them to time out.
 async fn interrupted() {

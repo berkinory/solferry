@@ -1,11 +1,13 @@
+use std::collections::HashSet;
 use std::io::IsTerminal;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use indicatif::HumanBytes;
 use serde_json::json;
-use solferry_core::{Direction, Event, QUEUE_DAYS, QueueOutcome, Result};
+use solferry_core::{Direction, Event, Node, QUEUE_DAYS, QueueOutcome, Result};
 use tokio::sync::mpsc;
+use tokio::task::JoinHandle;
 
 use super::prompt::{self, Question};
 use super::send::route_name;
@@ -25,9 +27,8 @@ pub async fn run(
     let questions = prompt::spawn(json, blocks);
     // Under --json stdin is the answer channel by contract, so only plain output can be headless.
     let headless = !json && !std::io::stdin().is_terminal();
-    let delivery = node.clone();
-    // Only paths queue from the CLI, so there is nothing for it to reopen.
-    let queue = tokio::spawn(async move { delivery.deliver_queued(Arc::new(|_| None)).await });
+    let mut queue = deliver_queued(node.clone());
+    let mut receiving = HashSet::new();
     if json {
         let ready = json!({
             "event": "ready",
@@ -75,20 +76,33 @@ pub async fn run(
                 } else {
                     report(&event);
                 }
-                if once && matches!(event, Event::Completed { .. }) {
-                    break;
+                match event {
+                    Event::Started { id, direction: Direction::Receiving, .. } => {
+                        receiving.insert(id);
+                    }
+                    Event::Completed { id, .. } if once && receiving.contains(&id) => break,
+                    _ => {}
                 }
             }
             () = node.wants_restart() => {
+                // Waited for, so it has let go of the queue before the next one asks for it.
+                queue.abort();
+                let _ = queue.await;
                 node.shutdown().await?;
                 (node, offers) = super::start(data_dir.clone()).await?;
                 (events, pairings) = (node.events(), node.pairing_requests());
+                queue = deliver_queued(node.clone());
             }
             () = super::interrupted() => break,
         }
     }
     queue.abort();
     node.shutdown().await
+}
+
+/// Only paths queue from the CLI, so there is nothing for it to reopen.
+fn deliver_queued(node: Node) -> JoinHandle<()> {
+    tokio::spawn(async move { node.deliver_queued(Arc::new(|_| None)).await })
 }
 
 pub fn file_count(files: usize) -> String {
@@ -108,9 +122,7 @@ fn report(event: &Event) {
             );
         }
         Event::TextReceived { peer_name, text, .. } => {
-            let printable: String =
-                text.chars().filter(|c| !c.is_control() || matches!(c, '\n' | '\t')).collect();
-            println!("Text from {peer_name}:\n{printable}");
+            println!("Text from {peer_name}:\n{}", super::printable(text));
         }
         Event::RouteChanged { route, .. } => println!("Now on {}", route_name(*route)),
         Event::Completed { id, .. } => println!("Transfer {id} finished"),

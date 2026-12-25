@@ -1,4 +1,6 @@
 # Keeps solferry receiving on a server or headless machine.
+# Nobody can answer a question here, so let each paired device in first:
+# solferry approval my-phone auto && systemctl --user restart solferry
 # Install with: cp solferry.service ~/.config/systemd/user/ && systemctl --user enable --now solferry
 [Unit]
 Description=solferry file transfer

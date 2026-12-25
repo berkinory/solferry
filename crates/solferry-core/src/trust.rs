@@ -64,6 +64,11 @@ impl TrustStore {
         &self.devices
     }
 
+    /// The devices in the file, which another process may have paired or forgotten since.
+    pub(crate) fn saved(&self) -> Result<Vec<Device>> {
+        Ok(store::read_json(&self.path)?.unwrap_or_default())
+    }
+
     pub(crate) fn get(&self, id: &EndpointId) -> Option<&Device> {
         self.devices.iter().find(|device| device.id == *id)
     }
