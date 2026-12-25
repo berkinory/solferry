@@ -263,3 +263,31 @@ async fn never_writes_through_a_symlink_in_the_destination() {
     assert!(result.is_err());
     assert!(!outside.path().join("payload.txt").exists());
 }
+
+async fn wait_for(
+    events: &mut tokio::sync::broadcast::Receiver<Event>,
+    wanted: impl Fn(&Event) -> bool,
+) {
+    let wait = async { while !events.recv().await.is_ok_and(|event| wanted(&event)) {} };
+    tokio::time::timeout(Duration::from_secs(10), wait).await.unwrap();
+}
+
+/// A phone that comes back while the other device keeps checking on it has to say so itself.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_device_back_from_a_goodbye_shows_as_there_again() {
+    let desktop = peer("desktop", Visibility::Everyone).await;
+    let phone = peer("phone", Visibility::Everyone).await;
+    phone.node.join(desktop.node.invite().code()).await.unwrap();
+    let id = phone.node.id();
+    assert!(phone.node.reachable().await.contains(&desktop.node.id()));
+
+    let (mut events, mut checked) = (desktop.node.events(), phone.node.events());
+    phone.node.leave().await;
+    wait_for(&mut events, |event| matches!(event, Event::Absent { peer } if *peer == id)).await;
+    assert!(!desktop.node.reachable().await.contains(&id), "still down as gone");
+    wait_for(&mut checked, |event| matches!(event, Event::Present { .. })).await;
+
+    phone.node.reachable().await;
+    wait_for(&mut events, |event| matches!(event, Event::Present { peer } if *peer == id)).await;
+    assert!(desktop.node.reachable().await.contains(&id));
+}
