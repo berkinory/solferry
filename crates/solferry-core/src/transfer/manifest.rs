@@ -134,7 +134,7 @@ fn free_name(name: &str, taken: &mut HashSet<String>) -> String {
     free
 }
 
-fn modified_ms(metadata: &std::fs::Metadata) -> u64 {
+pub(super) fn modified_ms(metadata: &std::fs::Metadata) -> u64 {
     metadata
         .modified()
         .ok()
@@ -160,7 +160,9 @@ fn collect(root: &Path, name: &str, items: &mut Vec<(Entry, Source)>) -> Result<
             Some(joined)
         });
         let path = path.ok_or_else(|| Error::UnsupportedName(item.path().to_owned()))?;
-        let metadata = if is_link {
+        // Windows lists dates and sizes that can be out of date until the item is opened. The id is
+        // made from them, so the same files sent again would not resume.
+        let metadata = if is_link || cfg!(windows) {
             item.path().metadata()
         } else {
             item.metadata().map_err(std::io::Error::from)

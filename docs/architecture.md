@@ -47,6 +47,8 @@ Each file travels on its own QUIC stream, a large one on up to 16. The receiver 
 
 Received data stays in `.solferry-partial/<id>/` inside the destination. Files move to their final names only after every file has been verified, so an interrupted transfer never leaves half a file in place. A file a browser uploads through a link waits there too, and goes away if the upload stops.
 
+The progress records stay behind when a file moves, and the folder goes only once the sender has confirmed the end. If the receiver dies in between, a file with complete records and no partial data was already moved: the next attempt looks for it under its final name, or the numbered names beside it, by size and date, and checks its hash against the sender's. One that is gone or changed is sent again and never replaces what is there now. When every file is in place and the sender has had ten minutes to come back, the same files count as a new transfer.
+
 A resumed file is hashed from the first byte on both sides, so a damaged partial file is caught and sent again. The same check covers bit rot and a source file that changes between attempts.
 
 ## Queued sends

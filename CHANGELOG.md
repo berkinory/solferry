@@ -20,6 +20,9 @@ Written by hand for people using Solferry. Each release's section becomes its Gi
 ### Fixed
 
 - Sharing a large folder through a link works however many files it holds. Before, it failed above roughly 1,000 files, or fewer where the system allows less, and blamed the path or the disk. A file that is changed, replaced or deleted while the link is up now fails to download until you share it again.
+- When the receiving device stops just as finished files move into place, sending them again completes the transfer without delivering those files twice. Before, each one that was already there arrived again as "name (1)". A file you moved, changed or deleted in between is sent again, and yours is left alone.
+- Changing a setting while files arrive no longer loses track of what had just arrived. Before, up to a few megabytes of each file, or a large part of a small transfer, could be sent again.
+- On Windows, sending a folder again after an interruption continues where it stopped also when files in it had just been changed. Before, it could start over and leave second copies of what had already arrived.
 - A transfer that loses its connection keeps trying for five minutes after it last moved, however long it has been running, and the receiving device takes it back without asking again. Before, a transfer that had run for over five minutes gave up at the first drop, the receiver showed it as failed, and someone had to accept it again.
 - Sending the same files to several devices at once keeps the sends apart: each shows its own progress, cancelling one leaves the others running, and history lists them all. Before, they were treated as one.
 - Files with the same name from different folders can be sent together. The second arrives as "report (1).pdf". Before, the other device refused everything.
