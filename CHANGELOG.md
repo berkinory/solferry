@@ -20,6 +20,14 @@ Written by hand for people using Solferry. Each release's section becomes its Gi
 - A transfer that loses its connection keeps trying for five minutes after it last moved, however long it has been running, and the receiving device takes it back without asking again. Before, a transfer that had run for over five minutes gave up at the first drop, the receiver showed it as failed, and someone had to accept it again.
 - Cancelling a send while it waits to reconnect stops it at once. Before, it kept trying for up to five minutes.
 - A phone you leave and open again within a few seconds shows as online on your other devices again. Before, it could stay offline there for as long as both apps were open.
+- Two browsers sending a file with the same name through a link at the same time both arrive whole. Before, their contents could mix or one could replace the other.
+- Stopping a link, or closing the browser, in the middle of an upload no longer leaves a hidden part of the file in the download folder.
+- On phones, a file a browser is still uploading no longer breaks when another file finishes arriving first.
+- On Android, receiving a file whose name is already in Downloads/Solferry more than 31 times no longer crashes the app, then and on every start after. It is saved with the time in its name.
+- On Android, sharing a file from an app that fails to answer questions about it no longer crashes Solferry.
+- On Android, changing the language or appearance keeps the files you were about to send and the tab you were on, and files you already sent no longer come back, also when you reopen the app from the recent apps.
+- On Android, a send that couldn't be queued no longer breaks an earlier queued send of the same file.
+- On Android, questions left in the notifications after the app was closed go away when it starts again.
 - Updated the JSON library to a version with security fixes.
 
 ## 0.0.6 - 2026-11-30

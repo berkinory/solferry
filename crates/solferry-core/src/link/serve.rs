@@ -18,7 +18,7 @@ use rand::Rng;
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpListener;
 use tokio::sync::broadcast;
-use tokio::task::JoinSet;
+use tokio::task::{JoinSet, spawn_blocking};
 
 use super::files::Served;
 use super::{Link, Mode, page};
@@ -26,7 +26,7 @@ use crate::error::{Error, Result};
 use crate::event::Event;
 use crate::node::text::MAX_TEXT_LEN;
 use crate::route;
-use crate::transfer::free_path;
+use crate::transfer::Upload;
 use crate::transfer::paths::sanitize;
 
 /// A stable port next to the one transfers use, so a firewall rule can name it.
@@ -127,7 +127,7 @@ fn download(served: &Served) -> Response<Body> {
                 return Ok(None);
             }
             let length = usize::try_from(size - offset).unwrap_or(CHUNK).min(CHUNK);
-            let chunk = tokio::task::spawn_blocking(move || read_at(&file, offset, length))
+            let chunk = spawn_blocking(move || read_at(&file, offset, length))
                 .await
                 .map_err(std::io::Error::other)??;
             Ok(Some((Frame::data(Bytes::from(chunk)), offset + length as u64)))
@@ -167,16 +167,16 @@ fn read_at(file: &File, offset: u64, length: usize) -> std::io::Result<Vec<u8>> 
     Ok(chunk)
 }
 
-/// Writes beside the target under a hidden name and renames once complete, so a cut upload
-/// never looks like a finished file.
+/// Writes into the hidden folder partial transfers use and moves the file out once complete, so a
+/// cut upload never looks like a finished file.
 async fn upload(state: &State, folder: &Path, name: &str, mut body: Incoming) -> Response<Body> {
     let Some(name) = sanitize(name).filter(|path| path.components().count() == 1) else {
         return plain(StatusCode::BAD_REQUEST, "Bad file name");
     };
-    let partial = folder.join(format!(".{}.solferry-link", name.display()));
+    let (parent, target) = (folder.to_owned(), folder.join(name));
     let written = async {
-        tokio::fs::create_dir_all(folder).await?;
-        let mut file = tokio::fs::File::create(&partial).await?;
+        let (upload, file) = spawn_blocking(move || Upload::open(&parent)).await??;
+        let mut file = tokio::fs::File::from_std(file);
         let mut bytes = 0u64;
         while let Some(frame) = body.frame().await {
             if let Ok(data) = frame.map_err(std::io::Error::other)?.into_data() {
@@ -185,8 +185,8 @@ async fn upload(state: &State, folder: &Path, name: &str, mut body: Incoming) ->
             }
         }
         file.sync_all().await?;
-        let target = free_path(folder.join(&name));
-        tokio::fs::rename(&partial, &target).await?;
+        drop(file);
+        let target = spawn_blocking(move || upload.finish(target)).await??;
         Ok::<_, std::io::Error>((target, bytes))
     };
     match written.await {
@@ -196,7 +196,6 @@ async fn upload(state: &State, folder: &Path, name: &str, mut body: Incoming) ->
             plain(StatusCode::CREATED, "Saved")
         }
         Err(error) => {
-            let _ = tokio::fs::remove_file(&partial).await;
             tracing::warn!(%error, "link upload failed");
             plain(StatusCode::INTERNAL_SERVER_ERROR, "Couldn't save the file")
         }

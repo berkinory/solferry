@@ -1,6 +1,7 @@
 package app.solferry
 
 import android.content.Context
+import android.database.Cursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
@@ -15,10 +16,7 @@ class Outbox(private val context: Context) {
 
     /** What a picked document is called and how big it is, for the send screen. */
     fun describe(uri: Uri): PickedFile {
-        var size: Long? = null
-        context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst() && !cursor.isNull(0)) size = cursor.getLong(0)
-        }
+        val size = column(uri, OpenableColumns.SIZE) { it.getLong(0) }
         return PickedFile(uri, displayName(uri), size)
     }
 
@@ -53,10 +51,13 @@ class Outbox(private val context: Context) {
             .takeIf { it.isNotEmpty() }
     }
 
-    fun displayName(uri: Uri): String {
-        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0)?.let { return it }
+    fun displayName(uri: Uri): String =
+        column(uri, OpenableColumns.DISPLAY_NAME) { it.getString(0) } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "file"
+
+    /** Null when the document's provider doesn't know, or fails, which another app's can in any way. */
+    private fun <T> column(uri: Uri, name: String, read: (Cursor) -> T): T? = runCatching {
+        context.contentResolver.query(uri, arrayOf(name), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst() && !cursor.isNull(0)) read(cursor) else null
         }
-        return uri.lastPathSegment?.substringAfterLast('/') ?: "file"
-    }
+    }.getOrNull()
 }
