@@ -26,6 +26,7 @@ final class Engine {
     @ObservationIgnored private var active = true
 
     init() {
+        Outbox.allowManyFiles()
         let events = BridgeEvents()
         events.engine = self
         setLocale(locale: Bundle.main.preferredLocalizations.first ?? "en")
@@ -144,10 +145,14 @@ final class Engine {
     }
 
     func shareLink(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
         let bridge = bridge!
-        Task.detached {
-            let files = urls.compactMap(Outbox.open)
-            if !files.isEmpty { bridge.shareLink(files: files) }
+        Task.detached { [weak self] in
+            if let files = Outbox.openAll(urls) {
+                bridge.shareLink(files: files)
+            } else {
+                await self?.toastFailure(String(localized: "Couldn't open that file, try sharing it again"))
+            }
             Outbox.discard(urls)
         }
     }
@@ -181,14 +186,12 @@ final class Engine {
                     }
                     continue
                 }
-                let files = chosen.enumerated().compactMap { index, url in
-                    Outbox.open(url).map { file in
-                        var file = file
-                        file.preview = Previews.at(index, in: previews)
-                        return file
-                    }
+                guard var files = Outbox.openAll(chosen) else {
+                    await self?.toastFailure(String(localized: "Couldn't open that file, try sharing it again"))
+                    continue
                 }
-                if !files.isEmpty { bridge.sendFiles(peer: peer, files: files) }
+                for index in files.indices { files[index].preview = Previews.at(index, in: previews) }
+                bridge.sendFiles(peer: peer, files: files)
             }
             Outbox.discard(urls + jpegs.values)
         }
@@ -207,7 +210,7 @@ final class Engine {
         return nil
     }
 
-    private func toastFailure(_ title: String) {
+    func toastFailure(_ title: String) {
         state.toast(.failure, title)
     }
 

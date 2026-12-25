@@ -18,11 +18,16 @@ struct SolferryApp: App {
     @State private var engine = Engine()
     @AppStorage("onboarded") private var onboarded = false
     @AppStorage(Appearance.key) private var appearance = Appearance.system
+    @State private var staged: [URL] = []
 
     var body: some Scene {
         WindowGroup {
             Group {
-                if onboarded { RootView() } else { OnboardingScreen { onboarded = true } }
+                if onboarded { RootView(staged: $staged) } else { OnboardingScreen { onboarded = true } }
+            }
+            // Files can arrive before onboarding is done. They wait for the send sheet.
+            .onOpenURL { url in
+                if url.scheme == "solferry" { staged += Outbox.shared(url) } else if !staged.contains(url) { staged.append(url) }
             }
             .environment(engine)
             .themed()
@@ -37,7 +42,7 @@ private struct RootView: View {
     @State private var place = Place.home
     @State private var pairing = false
     @State private var sending = false
-    @State private var staged: [URL] = []
+    @Binding var staged: [URL]
     @State private var target: PairedDevice?
     @State private var texting: PairedDevice?
     @State private var choosing = false
@@ -76,15 +81,7 @@ private struct RootView: View {
         }
         .photosPicker(isPresented: $browsingPhotos, selection: $photos, matching: nil)
         .onChange(of: photos) { _, picked in loadPhotos(picked) }
-        .onOpenURL { url in
-            if url.scheme == "solferry" {
-                let files = Outbox.shared(url)
-                if !files.isEmpty { staged += files }
-            } else {
-                staged = [url]
-            }
-        }
-        .onChange(of: staged) { _, files in if !files.isEmpty { sending = true } }
+        .onChange(of: staged, initial: true) { _, files in if !files.isEmpty { sending = true } }
         .onChange(of: engine.state.pairedCount) { goHome() }
         .onChange(of: engine.state.asking) { before, now in if now > before { goHome() } }
         .onChange(of: phase, initial: true) { _, now in
@@ -166,6 +163,7 @@ private struct RootView: View {
             for item in picked {
                 if let media = try? await item.loadTransferable(type: PickedMedia.self) { urls.append(media.url) }
             }
+            if urls.count < picked.count { engine.toastFailure(String(localized: "Some photos couldn't be loaded")) }
             deliver(urls)
         }
     }

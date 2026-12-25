@@ -21,6 +21,10 @@ Written by hand for people using Solferry. Each release's section becomes its Gi
 - Cancelling a send while it waits to reconnect stops it at once. Before, it kept trying for up to five minutes.
 - A phone you leave and open again within a few seconds shows as online on your other devices again. Before, it could stay offline there for as long as both apps were open.
 - Updated the JSON library to a version with security fixes.
+- On iPhone, a send with a file that can't be opened now stops and says so. Before, the other files went out and the missing one wasn't mentioned.
+- On iPhone, photos that can't be loaded from the library are no longer left out without a message.
+- On iPhone, a received file could be deleted from a save folder you picked if the app was closed right after moving it there.
+- On iPhone, files you open in Solferry before finishing the welcome screens are no longer lost.
 
 ## 0.0.6 - 2026-11-30
 
