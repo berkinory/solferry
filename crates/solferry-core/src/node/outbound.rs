@@ -223,13 +223,13 @@ async fn attempt(
     let connection = connecting.await.map_err(|error| unreachable(&error))?;
     contact.reached = true;
     shared.share_relays(peer);
-    shared.track(manifest.id, &connection);
+    let tracked = shared.track(manifest.id, &connection);
     let result = async {
         let (send, recv) = connection.open_bi().await.map_err(|_| Error::ConnectionLost)?;
         negotiate(shared, &connection, send, recv, manifest, previews, &mut contact.moving).await
     }
     .await;
-    shared.untrack(manifest.id);
+    drop(tracked);
     result.map_err(|error| remote_failure(&connection, error))
 }
 
