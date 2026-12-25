@@ -34,6 +34,8 @@ pub struct Shell {
     pub tray: Tray,
     pub popover: crate::popover::Slot,
     window: Option<(gpui_kit::AnyWindowHandle, WeakEntity<MainView>)>,
+    /// What the service last heard about windows being open. It starts out assuming one is.
+    on_screen: bool,
 }
 
 impl Global for Shell {}
@@ -52,6 +54,7 @@ pub fn start(
         tray,
         popover: crate::popover::Slot::default(),
         window: None,
+        on_screen: true,
     });
     if !hidden {
         show_window(cx);
@@ -77,6 +80,7 @@ pub fn start(
                 cx.update(|cx| send_files(files, cx));
             }
             cx.update(show_progress);
+            cx.update(follow_windows);
             for action in actions.drain() {
                 cx.update(|cx| match action {
                     TrayAction::Open => show_window(cx),
@@ -87,6 +91,15 @@ pub fn start(
         }
     })
     .detach();
+}
+
+fn follow_windows(cx: &mut App) {
+    let open = !cx.windows().is_empty();
+    let shell = cx.global_mut::<Shell>();
+    if shell.on_screen != open {
+        shell.on_screen = open;
+        shell.service.send(Command::OnScreen(open));
+    }
 }
 
 fn show_progress(cx: &mut App) {

@@ -13,6 +13,7 @@ Written by hand for people using Solferry. Each release's section becomes its Gi
 ### Changed
 
 - Commands like `solferry devices` no longer take four seconds when a paired device is off.
+- With its window closed, the desktop app no longer scans the whole network for nearby devices every 20 seconds. It scans again as soon as you open the window or the popover.
 
 ### Fixed
 

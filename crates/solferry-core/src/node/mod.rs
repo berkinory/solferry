@@ -100,6 +100,7 @@ pub(crate) struct Shared {
     history: Mutex<History>,
     running: Mutex<HashMap<TransferId, PastTransfer>>,
     pub(crate) heard: Mutex<presence::Heard>,
+    on_screen: watch::Sender<bool>,
     queue: Mutex<Queue>,
     /// Wakes queue delivery when a send joins the queue.
     queue_added: Notify,
@@ -253,6 +254,7 @@ impl Node {
             history: Mutex::new(History::load(&data_dir)),
             running: Mutex::new(HashMap::new()),
             heard: Mutex::new(presence::Heard::default()),
+            on_screen: watch::Sender::new(true),
             queue: Mutex::new(Queue::load(&data_dir)),
             queue_added: Notify::new(),
             uses_relays,
@@ -287,6 +289,15 @@ impl Node {
     #[must_use]
     pub fn config(&self) -> &Config {
         &self.shared.config
+    }
+
+    /// Tells the node whether the app shows anything. While it doesn't, the node stops asking
+    /// every host on the network whether it is a nearby device. Presence checks go on, since
+    /// other devices may only know this one is there from them.
+    pub fn set_on_screen(&self, shown: bool) {
+        self.shared
+            .on_screen
+            .send_if_modified(|current| std::mem::replace(current, shown) != shown);
     }
 
     #[must_use]
