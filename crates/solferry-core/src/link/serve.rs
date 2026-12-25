@@ -101,7 +101,7 @@ async fn respond(
         (&Method::GET, _, "/font/regular.ttf") => font(page::FONT_REGULAR),
         (&Method::GET, _, "/font/medium.ttf") => font(page::FONT_MEDIUM),
         (&Method::GET, Mode::Share(files), rest) => match download_index(rest, files.len()) {
-            Some(index) => download(&files[index]),
+            Some(index) => download(&files[index]).await,
             None => plain(StatusCode::NOT_FOUND, "Not found"),
         },
         (&Method::PUT, Mode::Receive(_), "/t") => text(&state, request.into_body()).await,
@@ -118,8 +118,19 @@ fn download_index(rest: &str, count: usize) -> Option<usize> {
     rest.strip_prefix("/f/")?.parse().ok().filter(|index| *index < count)
 }
 
-fn download(served: &Served) -> Response<Body> {
-    let (file, size) = (served.file.clone(), served.size);
+async fn download(served: &Served) -> Response<Body> {
+    let file = match served.open().await {
+        Ok(Some(file)) => file,
+        Ok(None) => return plain(StatusCode::CONFLICT, "This file changed after it was shared"),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return plain(StatusCode::GONE, "This file isn't there anymore");
+        }
+        Err(error) => {
+            tracing::warn!(%error, "link download failed");
+            return plain(StatusCode::INTERNAL_SERVER_ERROR, "Couldn't read the file");
+        }
+    };
+    let size = served.size;
     let chunks = futures::stream::try_unfold(0, move |offset| {
         let file = file.clone();
         async move {
