@@ -167,8 +167,14 @@ async fn serve(shared: &Arc<Shared>, connection: &Connection) -> Result<()> {
     });
     let tracked = shared.track(id, connection);
     let meter = Arc::new(Meter::start(id, resumed, bytes, shared.events.clone()));
-    let plan =
-        Plan { destination: destination.clone(), entries: offer.entries, targets, held, staging };
+    let plan = Plan {
+        destination: destination.clone(),
+        entries: offer.entries,
+        targets,
+        held,
+        staging,
+        writing: shared.writers.subscribe(),
+    };
     let throttle = shared.relay_limit.receiving(connection);
     let result = tokio::select! {
         result = receiver::run(connection, &mut send, plan, meter, throttle) => result,

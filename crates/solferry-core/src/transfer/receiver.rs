@@ -8,7 +8,7 @@ use iroh::endpoint::{Connection, ConnectionError, RecvStream, SendStream};
 use solferry_proto::{
     Entry, FileResult, FileStart, Finalized, HASH_LEN, close, read_small_frame, write_frame,
 };
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinSet;
 
 use super::segments::segments;
@@ -36,6 +36,8 @@ pub(crate) struct Plan {
     pub(crate) targets: Vec<PathBuf>,
     pub(crate) held: Held,
     pub(crate) staging: Staging,
+    /// Lets the node see that this transfer still writes.
+    pub(crate) writing: watch::Receiver<()>,
 }
 
 pub(crate) async fn run(
@@ -66,7 +68,7 @@ pub(crate) async fn run(
                 accepted += 1;
                 let (plan, seen) = (plan.clone(), seen.clone());
                 let (meter, results, throttle) = (meter.clone(), results.clone(), throttle.clone());
-                let writer = idle_writers.pop().unwrap_or_else(start_writer);
+                let writer = idle_writers.pop().unwrap_or_else(|| start_writer(plan.writing.clone()));
                 files.spawn(async move {
                     let outcome = receive_segment(
                         stream, &writer, &plan, &seen, &meter, &results, &throttle,
@@ -108,7 +110,7 @@ pub(crate) async fn run(
 
     let finished = plan.clone();
     let delivered = tokio::task::spawn_blocking(move || {
-        let Plan { destination, entries, targets, held, staging } = &*finished;
+        let Plan { destination, entries, targets, held, staging, .. } = &*finished;
         staging.finalize(destination, entries, targets, &held.placed)
     })
     .await
@@ -157,12 +159,13 @@ fn claim(plan: &Plan, seen: &Mutex<HashSet<(u32, u32)>>, start: &FileStart) -> R
 
 /// A thread that writes one segment after another until its sender is dropped. A blocking task per
 /// file would not bound the threads: tokio starts another one while the last is still winding down.
-fn start_writer() -> mpsc::Sender<Job> {
+fn start_writer(writing: watch::Receiver<()>) -> mpsc::Sender<Job> {
     let (jobs, mut queue) = mpsc::channel::<Job>(1);
     tokio::task::spawn_blocking(move || {
         while let Some((segment, chunks, hash)) = queue.blocking_recv() {
             let _ = hash.send(write_part(&segment, chunks));
         }
+        drop(writing);
     });
     jobs
 }

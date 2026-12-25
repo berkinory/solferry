@@ -50,6 +50,8 @@ use crate::{identity, net};
 
 const EVENT_BUFFER: usize = 1024;
 const OFFER_BUFFER: usize = 16;
+/// How long a node that stops waits for data that already arrived to reach the disk.
+const WRITERS_WAIT: Duration = Duration::from_secs(5);
 const MAX_INBOUND: usize = 8;
 /// Unpaired devices get their own small pool, so they can never crowd out your own devices.
 const MAX_STRANGERS: usize = 2;
@@ -107,6 +109,8 @@ pub(crate) struct Shared {
     uses_relays: bool,
     pub(crate) relay_limit: RelayLimit,
     relay_shares: relays::Shares,
+    /// Watched by everything that still writes received files, so stopping can wait for it.
+    pub(crate) writers: watch::Sender<()>,
     pub(crate) thumbnailer: Option<Thumbnailer>,
 }
 
@@ -277,6 +281,7 @@ impl Node {
             uses_relays,
             relay_limit,
             relay_shares: relays::Shares::default(),
+            writers: watch::Sender::default(),
             thumbnailer,
         });
         if !isolated {
@@ -405,9 +410,12 @@ impl Node {
         }
     }
 
-    /// Says goodbye to the paired devices, then stops.
+    /// Says goodbye to the paired devices, then stops. A transfer notes how far it got only once
+    /// its data is on disk, and the next node resumes from those notes.
     pub async fn shutdown(self) -> Result<()> {
         tokio::join!(self.leave(), self.shared.relay_shares.finish());
-        self.router.shutdown().await.map_err(|error| Error::Protocol(error.to_string()))
+        let stopped = self.router.shutdown().await;
+        let _ = tokio::time::timeout(WRITERS_WAIT, self.shared.writers.closed()).await;
+        stopped.map_err(|error| Error::Protocol(error.to_string()))
     }
 }
