@@ -14,7 +14,7 @@ enum Exporter {
     }()
 
     private static let partialDirectory = ".solferry-partial"
-    /// A move into a picked folder can be a copy that a killed app leaves half-written, so its path is written down first.
+    /// A move into a picked folder can be a copy that a killed app leaves half-written, so both paths are written down first.
     private static let unfinishedKey = "unfinishedCopy"
     private static let lock = NSLock()
 
@@ -26,8 +26,12 @@ enum Exporter {
     /// Finishes what a killed app left behind: drops its half-written copy and moves the files again.
     nonisolated static func recover(to folder: SaveFolder?) -> Bool {
         lock.withLock {
-            if let path = UserDefaults.standard.string(forKey: unfinishedKey) {
-                if let folder { access(folder) { try? FileManager.default.removeItem(at: folder.url.appending(path: path)) } }
+            if let paths = UserDefaults.standard.stringArray(forKey: unfinishedKey), paths.count == 2 {
+                // A move takes the original away last, so without one the copy is whole and the only one left.
+                let original = staging.appending(path: paths[0])
+                if let folder, FileManager.default.fileExists(atPath: original.path) {
+                    access(folder) { try? FileManager.default.removeItem(at: folder.url.appending(path: paths[1])) }
+                }
                 UserDefaults.standard.removeObject(forKey: unfinishedKey)
             }
             return moveAll(to: folder)
@@ -63,7 +67,10 @@ enum Exporter {
         let parent = path.reduce(root) { $0.appending(path: $1, directoryHint: .isDirectory) }
         guard (try? FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)) != nil else { return false }
         let target = free(parent.appending(path: file.lastPathComponent))
-        if picked { UserDefaults.standard.set((path + [target.lastPathComponent]).joined(separator: "/"), forKey: unfinishedKey) }
+        if picked {
+            let paths = [file, target].map { (path + [$0.lastPathComponent]).joined(separator: "/") }
+            UserDefaults.standard.set(paths, forKey: unfinishedKey)
+        }
         defer { if picked { UserDefaults.standard.removeObject(forKey: unfinishedKey) } }
         var moved = false
         var failure: NSError?

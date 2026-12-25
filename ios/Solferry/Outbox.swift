@@ -20,6 +20,27 @@ enum Outbox {
         return SharedFile(name: url.lastPathComponent, fd: descriptor)
     }
 
+    /// iOS starts an app at a few hundred open files, and a send holds one for each file.
+    static func allowManyFiles() {
+        var limit = rlimit()
+        guard getrlimit(RLIMIT_NOFILE, &limit) == 0 else { return }
+        limit.rlim_cur = min(rlim_t(OPEN_MAX), limit.rlim_max)
+        setrlimit(RLIMIT_NOFILE, &limit)
+    }
+
+    /// Every file, or nil if one can't be opened, so nothing is sent with files missing.
+    nonisolated static func openAll(_ urls: [URL]) -> [SharedFile]? {
+        var files: [SharedFile] = []
+        for url in urls {
+            guard let file = open(url) else {
+                files.forEach { _ = close($0.fd) }
+                return nil
+            }
+            files.append(file)
+        }
+        return files
+    }
+
     /// Open descriptors keep the bytes of a temporary copy alive after its name is gone.
     nonisolated static func discard(_ urls: [URL]) {
         for url in urls where url.path.hasPrefix(directory.path) {

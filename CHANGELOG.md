@@ -29,6 +29,10 @@ Written by hand for people using Solferry. Each release's section becomes its Gi
 - On Android, a send that couldn't be queued no longer breaks an earlier queued send of the same file.
 - On Android, questions left in the notifications after the app was closed go away when it starts again.
 - Updated the JSON library to a version with security fixes.
+- On iPhone, a send with a file that can't be opened now stops and says so. Before, the other files went out and the missing one wasn't mentioned.
+- On iPhone, photos that can't be loaded from the library are no longer left out without a message.
+- On iPhone, a received file could be deleted from a save folder you picked if the app was closed right after moving it there.
+- On iPhone, files you open in Solferry before finishing the welcome screens are no longer lost.
 
 ## 0.0.6 - 2026-11-30
 
